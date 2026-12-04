@@ -44,9 +44,6 @@ DEFAULT_RESOLUTION_M = 20.0
 # Clases SCL limpias de Sentinel-2 L2A (excluye nodata, saturado, sombras, nubes y cirrus)
 VALID_SCL_CLASSES = np.array([2, 4, 5, 6, 7, 11], dtype="uint8")
 
-# Fecha de entrada de Sentinel-2 Processing Baseline 04.00 (offset radiométrico -1000)
-BASELINE_04_DATE = datetime(2022, 1, 25, tzinfo=timezone.utc)
-
 
 def build_target_grid(bbox: list[float], dst_crs: CRS, resolution: float):
     """Construye la rejilla canónica UTM 13N ajustada a múltiplos exactos de resolución."""
@@ -63,22 +60,20 @@ def build_target_grid(bbox: list[float], dst_crs: CRS, resolution: float):
 
 
 def get_scale_offset(item, asset) -> tuple[float, float]:
-    """Obtiene scale y offset radiométrico manejando Sentinel-2 2020 (0.0) vs 2022+ (-0.1)."""
+    """Devuelve (scale, offset) radiométrico uniforme para Earth Search Sentinel-2 L2A.
+
+    Los COGs de Element 84 Earth Search ya se entregan sin el desplazamiento DN +1000
+    (armonizados a reflectancia directa = DN * 0.0001), aunque el metadato STAC
+    `raster:bands` anuncie `offset: -0.1` en escenas Baseline 04.00+/05.xx.
+    Usar `offset = 0.0` en todas las bandas evita sesgar selectivamente NIR/SWIR
+    respecto a rojo/verde.
+    """
+    scale = 0.0001
     raster_bands = asset.extra_fields.get("raster:bands")
     if raster_bands and isinstance(raster_bands, list):
         info = raster_bands[0]
         scale = float(info.get("scale", 0.0001))
-        if "offset" in info:
-            return scale, float(info["offset"])
-    # Fallback por fecha de Baseline 04.00 si el item STAC omite offset explícito
-    dt = item.datetime
-    if dt is not None:
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        offset = -0.1 if dt >= BASELINE_04_DATE else 0.0
-    else:
-        offset = 0.0
-    return 0.0001, offset
+    return scale, 0.0
 
 
 def read_band_to_grid(
@@ -106,6 +101,24 @@ def read_band_to_grid(
     return dst
 
 
+def _item_acq_date(item) -> str:
+    if item.datetime is not None:
+        return item.datetime.strftime("%Y-%m-%d")
+    parts = item.id.split("_")
+    if len(parts) >= 3 and len(parts[2]) >= 8:
+        d = parts[2][:8]
+        return f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+    return item.id
+
+
+def _item_version_key(item) -> tuple[str, int, str]:
+    """Prioriza la versión reprocesada más reciente (p. ej. _1_L2A sobre _0_L2A)."""
+    baseline = str(item.properties.get("s2:processing_baseline") or "")
+    parts = item.id.split("_")
+    seq = int(parts[3]) if len(parts) >= 5 and parts[3].isdigit() else -1
+    return (baseline, seq, item.id)
+
+
 def select_sentinel_items(
     catalog: pystac_client.Client,
     bbox: list[float],
@@ -123,18 +136,32 @@ def select_sentinel_items(
     if not all_items:
         raise RuntimeError(f"Sin escenas Sentinel-2 para {date_range} (nubes < {max_cloud}%).")
 
-    by_tile = defaultdict(list)
+    # Deduplicar escenas repetidas de la misma fecha y mosaico (p. ej. _0_L2A y _1_L2A)
+    by_tile_date: dict[tuple[str, str], object] = {}
     for item in all_items:
         tile = item.properties.get("grid:code") or item.id.split("_")[1]
+        key = (tile, _item_acq_date(item))
+        prev = by_tile_date.get(key)
+        if prev is None or _item_version_key(item) > _item_version_key(prev):
+            by_tile_date[key] = item
+
+    by_tile = defaultdict(list)
+    for (tile, _acq_date), item in by_tile_date.items():
         by_tile[tile].append(item)
+
+    dedup_removed = len(all_items) - len(by_tile_date)
+    if dedup_removed > 0:
+        print(f"  [{date_range}] Deduplicación por (tile, fecha): -{dedup_removed} versiones repetidas")
 
     selected = []
     for tile, items in sorted(by_tile.items()):
-        items.sort(key=lambda it: it.properties.get("eo:cloud_cover", 100.0))
+        items.sort(key=lambda it: (it.properties.get("eo:cloud_cover", 100.0), it.id))
         chosen = items[:max_per_tile]
         selected.extend(chosen)
         clouds = [round(c.properties["eo:cloud_cover"], 1) for c in chosen]
-        print(f"  [{date_range}] Tile {tile}: {len(chosen)}/{len(items)} escenas (nubes={clouds}%)")
+        ids = [c.id for c in chosen]
+        print(f"  [{date_range}] Tile {tile}: {len(chosen)}/{len(items)} fechas únicas (nubes={clouds}%)")
+        print(f"      Escenas: {ids}")
     return selected, dict(by_tile)
 
 
@@ -188,16 +215,16 @@ def build_sentinel_composite_low_ram(
                 valid = mask & np.isfinite(raw) & (raw > 0)
                 if np.any(valid):
                     vals = raw[valid]
-                    # Autodetección anti-bug STAC: solo aplicar offset -0.1 si los DN realmente incluyen +1000
-                    eff_offset = offset
-                    if eff_offset < 0 and float(np.percentile(vals, 5)) < 950.0:
-                        eff_offset = 0.0
-                    refl = np.clip(vals * scale + eff_offset, 0.0, 1.0)
+                    refl = np.clip(vals * scale + offset, 0.0, 1.0)
                     stack[i][valid] = refl
             composites[bname] = np.nanmedian(stack, axis=0).astype("float32")
             del stack
             gc.collect()
-            print(f"    Banda '{bname}' lista (cobertura válida: {100.0 * np.isfinite(composites[bname]).mean():.1f}%)")
+            med = float(np.nanmedian(composites[bname]))
+            print(
+                f"    Banda '{bname}' lista (cobertura válida: "
+                f"{100.0 * np.isfinite(composites[bname]).mean():.1f}%, mediana refl={med:.4f})"
+            )
 
     return composites
 
@@ -423,6 +450,7 @@ def main() -> None:
         print(msg)
 
     meta = {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "crs": str(TARGET_CRS),
         "resolution_m": args.resolution,
         "shape": [height, width],
@@ -430,8 +458,13 @@ def main() -> None:
         "bbox_wgs84": args.bbox,
         "base_dates": args.base_dates,
         "recent_dates": args.recent_dates,
+        "calibration_scale": 0.0001,
+        "calibration_offset": 0.0,
+        "deduplicated_by": "tile_date",
         "tiles_2020": sorted(tiles_2020.keys()),
         "tiles_2026": sorted(tiles_2026.keys()),
+        "scene_ids_2020": [it.id for it in items_2020],
+        "scene_ids_2026": [it.id for it in items_2026],
         "layers": list(outputs.keys()),
     }
     meta_path = args.out_dir / "rasters_metadata.json"
