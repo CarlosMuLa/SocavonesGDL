@@ -358,14 +358,12 @@ def main() -> None:
     full = pd.concat([grid, raster_feats, imeplan_feats, targets], axis=1)
     full = gpd.GeoDataFrame(full, geometry="geometry", crs=TARGET_CRS)
 
-    # Dominio urbano real (evita entrenar sobre miles de celdas de bosque vacío sin calles/drenaje)
+    # Dominio urbano oficial IMEPLAN (100% pre-2026 y sin fuga de target ni dependencia de calibración satelital)
     full["is_urban_domain"] = (
         (full.get("densidad_pob_2020_max", 0) > 0)
         | (full.get("presion_drenaje_max", 0) > 0)
         | (full.get("has_drenaje_municipal", 0) > 0)
         | (full.get("has_cus_incremento", 0) > 0)
-        | (full.get("ndbi_2026_mean", -1) > -0.10)
-        | (full["has_sinkhole"] > 0)
     ).astype(int)
 
     args.out_parquet.parent.mkdir(parents=True, exist_ok=True)

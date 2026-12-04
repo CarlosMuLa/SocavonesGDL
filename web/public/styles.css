@@ -683,6 +683,17 @@ th {
   background: #fff7ed;
 }
 
+.row-baseline {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.table-note {
+  margin: 12px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
 .callout {
   margin-top: 22px;
   padding: 18px 20px;

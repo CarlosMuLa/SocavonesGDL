@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SocavonesGDL — Mapa Predictivo de Riesgo en el AMG</title>
-  <meta name="description" content="Modelo predictivo e interactivo de riesgo de socavones en el Área Metropolitana de Guadalajara usando imágenes satelitales, datos de IMEPLAN y registros ciudadanos y de prensa (2020–2026)." />
+  <meta name="description" content="Modelo predictivo e interactivo de riesgo de socavones en el Área Metropolitana de Guadalajara combinando imágenes satelitales Sentinel-2, relieve Copernicus DEM, capas oficiales de IMEPLAN y registros históricos (2020–2026)." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -20,7 +20,7 @@
       </a>
       <nav class="nav">
         <a href="#mapa">Mapa en vivo</a>
-        <a href="#causas">Las 3 causas</a>
+        <a href="#factores">Factores asociados</a>
         <a href="#proceso">Cómo funciona</a>
         <a href="#hallazgos">Gráficas</a>
         <a href="#validacion">Validación</a>
@@ -32,10 +32,10 @@
     <!-- HERO -->
     <section class="hero">
       <div class="container">
-        <div class="badge">Área Metropolitana de Guadalajara · 2020–2026</div>
+        <div class="badge">Área Metropolitana de Guadalajara · 2020–2026 · Versión calibrada</div>
         <h1>De reaccionar cuando se abre la calle a <span class="accent">predecir dónde puede ocurrir un socavón</span></h1>
         <p class="hero-sub">
-          Combinamos <strong>129 socavones mapeados al centímetro</strong>, imágenes satelitales multi-temporales (Sentinel-2 y Copernicus DEM) y <strong>8 capas oficiales de IMEPLAN</strong> en una malla urbana de 250 m × 250 m para identificar las zonas prioritarias de riesgo en Guadalajara, Zapopan, Tlaquepaque, Tonalá y Tlajomulco.
+          Combinamos <strong>129 socavones mapeados al centímetro</strong>, imágenes satelitales calibradas (Sentinel-2 y Copernicus DEM) y <strong>8 capas oficiales de IMEPLAN</strong> sobre <strong>13,083 celdas urbanas</strong> de 250 m × 250 m para priorizar zonas de riesgo en Guadalajara, Zapopan, Tlaquepaque, Tonalá y Tlajomulco.
         </p>
         <div class="hero-actions">
           <a href="#mapa" class="btn btn-primary">Explorar mapa de riesgo</a>
@@ -54,14 +54,14 @@
             <div class="kpi-note">109 de 129 entre junio y octubre (pico en julio)</div>
           </div>
           <div class="kpi-card highlight">
-            <div class="kpi-value">75.5%</div>
-            <div class="kpi-label">De socavones 2026 predichos en el Top-20%</div>
-            <div class="kpi-note">Entrenado solo con 2020–2025, sin ver datos de 2026</div>
+            <div class="kpi-value">73.6%</div>
+            <div class="kpi-label">De socavones 2026 en el Top-20%</div>
+            <div class="kpi-note">Entrenado solo con 2020–2025 (vs. 62.3% línea base Catedral)</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-value">0.871</div>
-            <div class="kpi-label">ROC-AUC temporal (0.817 espacial)</div>
-            <div class="kpi-note">Evaluado sin fuga espacial (bloques de 4 km)</div>
+            <div class="kpi-value">0.856</div>
+            <div class="kpi-label">ROC-AUC 2026 (0.801 espacial)</div>
+            <div class="kpi-note">10 particiones de 4 km · +0.119 intra-anillo sobre Catedral</div>
           </div>
         </div>
       </div>
@@ -72,7 +72,7 @@
       <div class="container container-wide">
         <div class="section-head">
           <h2>Visor geográfico interactivo (estilo SIGmetro / IMEPLAN)</h2>
-          <p>Activa y combina capas de <strong>cambio de uso de suelo (satélite 20 m)</strong>, <strong>capas oficiales de IMEPLAN</strong>, el <strong>mapa predictivo de riesgo</strong> y los <strong>129 socavones reales</strong>. Haz clic en cualquier celda o punto para ver su explicación.</p>
+          <p>Activa y combina capas de <strong>vegetación y uso de suelo (satélite 20 m)</strong>, <strong>capas oficiales de IMEPLAN</strong>, el <strong>índice descriptivo de riesgo</strong> y los <strong>129 socavones reales</strong>. Haz clic en cualquier celda o punto para ver su explicación.</p>
         </div>
 
         <div class="gis-shell">
@@ -94,7 +94,7 @@
 
             <!-- Grupo 1: Predicción y eventos -->
             <div class="gis-group">
-              <div class="gis-group-title">Predicción y eventos</div>
+              <div class="gis-group-title">Índice relativo y eventos</div>
               <label class="layer-row">
                 <input type="checkbox" id="toggleMuyAlto" checked />
                 <span class="swatch swatch-muy-alto"></span>
@@ -128,6 +128,18 @@
             <!-- Grupo 2: Satélite 20 m -->
             <div class="gis-group">
               <div class="gis-group-title">Satélite 20 m (Uso de suelo y agua)</div>
+              <div class="overlay-item" data-layer="ndvi_low">
+                <label class="layer-row">
+                  <input type="checkbox" class="overlay-toggle" data-layer="ndvi_low" />
+                  <span class="swatch" style="background:#475569"></span>
+                  <span>Poca vegetación / suelo gris (NDVI 2026)</span>
+                </label>
+                <div class="opacity-wrap" hidden>
+                  <span>Opacidad</span>
+                  <input type="range" class="opacity-slider" data-layer="ndvi_low" min="0.15" max="1" step="0.05" value="0.70" />
+                </div>
+              </div>
+
               <div class="overlay-item" data-layer="delta_ndvi">
                 <label class="layer-row">
                   <input type="checkbox" class="overlay-toggle" data-layer="delta_ndvi" />
@@ -232,66 +244,66 @@
         </div>
 
         <p class="map-footnote">
-          Tip: apaga temporalmente las capas de riesgo y prende <strong>Pérdida de vegetación (ΔNDVI)</strong>, <strong>Presión sobre el drenaje</strong> o <strong>Riesgo de inundaciones</strong> sobre <strong>Satélite</strong> para inspeccionar cómo se alinean con los socavones reales.
+          <strong>Nota sobre este mapa:</strong> las 1,903 celdas mostradas provienen del ensamble ajustado con los 129 eventos históricos (2020–2026) como visualización descriptiva y no constituyen por sí mismas prueba de predicción; consulta el desempeño fuera de muestra en la sección <a href="#validacion">Validación</a>. Tip: prende <strong>Poca vegetación (NDVI 2026)</strong> o <strong>Presión sobre el drenaje</strong> sobre <strong>Satélite</strong> para explorar cada zona.
         </p>
       </div>
     </section>
 
-    <!-- LAS 3 CAUSAS -->
-    <section id="causas" class="section">
+    <!-- LOS 3 GRUPOS DE FACTORES ASOCIADOS -->
+    <section id="factores" class="section">
       <div class="container">
         <div class="section-head">
-          <h2>Las 3 causas que investigamos — y cuánto pesa cada una</h2>
-          <p>Usamos explicabilidad <strong>TreeSHAP</strong> para medir qué tanto aporta cada pilar al riesgo predicho por el modelo en las 13,689 celdas urbanas del AMG.</p>
+          <h2>Los 3 grupos de factores asociados — y qué aporta cada uno</h2>
+          <p>Medimos <strong>asociación estadística</strong> (no causalidad) sobre las 13,083 celdas urbanas oficiales. Como la suma de <strong>TreeSHAP</strong> depende del número de variables por grupo (19 / 10 / 3), la complementamos con modelos aislados de un solo grupo, control igualado a 3 variables y permutación: el patrón defendible es <strong>Uso de suelo y densificación ≫ Presión sobre el drenaje ≈ Inundaciones y topografía</strong>.</p>
         </div>
 
         <div class="pillars-grid">
           <article class="pillar-card">
             <div class="pillar-top">
-              <span class="pillar-tag tag-uso">Pilar 1</span>
-              <span class="pillar-pct">62.8%</span>
+              <span class="pillar-tag tag-uso">Grupo 1 · 19 variables</span>
+              <span class="pillar-pct">61.7%</span>
             </div>
-            <h3>Cambio de uso de suelo y densificación</h3>
-            <div class="bar-track"><div class="bar-fill fill-uso" style="width: 62.8%"></div></div>
+            <h3>Uso de suelo, poca vegetación y densificación</h3>
+            <div class="bar-track"><div class="bar-fill fill-uso" style="width: 61.7%"></div></div>
             <p>
-              Al sustituir suelo permeable por pavimento y construir más niveles sobre colonias antiguas, el agua deja de filtrarse naturalmente y sobrecarga tuberías pensadas para menos población.
+              <strong>Lidera en todas las pruebas</strong> (AUC solo: <code>0.798</code> espacial / <code>0.835</code> en 2026; permutación: <strong>83.8%</strong>). Los socavones se concentran sobre todo en <strong>ciudad densa, gris y con muy poca vegetación</strong>, más que en sitios que perdieron áreas verdes recientemente.
             </p>
             <ul class="source-list">
-              <li><strong>Satélite Sentinel-2 (2020 vs 2026):</strong> pérdida de vegetación (ΔNDVI) y nueva superficie construida/pavimentada (ΔNDBI).</li>
-              <li><strong>IMEPLAN:</strong> Incremento al CUS / CUSMAX (<em>#3 global en importancia</em>), Densidad de población 2020 (<em>#4 global</em>), Dinámica poblacional 2010–2020 (colonias antiguas consolidadas), Licencias de urbanización hasta dic 2025, Transferencia de derechos (RTD) y Espacios verdes.</li>
+              <li><strong>Satélite Sentinel-2 (calibrado):</strong> <em>poca vegetación</em> NDVI 2026 (<em>#1 global en SHAP</em>) y NDVI 2020 (<em>#7</em>), nueva superficie pavimentada ΔNDBI p90 (<em>#8</em>) y cambio ΔNDVI p10 (<em>#10</em>).</li>
+              <li><strong>IMEPLAN:</strong> Incremento al CUS / CUSMAX (<em>#2 global</em>), Densidad de población 2020 (<em>#6</em>), Dinámica poblacional 2010–2020, Licencias de urbanización, RTD y Espacios verdes.</li>
             </ul>
           </article>
 
           <article class="pillar-card">
             <div class="pillar-top">
-              <span class="pillar-tag tag-agua">Pilar 2</span>
-              <span class="pillar-pct">30.6%</span>
+              <span class="pillar-tag tag-agua">Grupo 2 · 10 variables</span>
+              <span class="pillar-pct">31.0%</span>
             </div>
             <h3>Inundaciones y topografía del terreno</h3>
-            <div class="bar-track"><div class="bar-fill fill-agua" style="width: 30.6%"></div></div>
+            <div class="bar-track"><div class="bar-fill fill-agua" style="width: 31.0%"></div></div>
             <p>
-              El <strong>84.5% de los socavones</strong> apareció durante las lluvias (jun–oct). El agua acumulada en bajos topográficos y cauces históricos erosiona con rapidez el subsuelo volcánico suelto de Guadalajara.
+              El <strong>84.5% de los socavones</strong> apareció durante las lluvias (jun–oct). Como grupo aislado alcanza AUC <code>0.740</code> espacial / <code>0.756</code> en 2026 (permutación: <strong>7.8%</strong>), empatado estadísticamente con drenaje (<em>p</em> = 0.506).
             </p>
             <ul class="source-list">
               <li><strong>IMEPLAN:</strong> Mapa oficial de Riesgo de Inundaciones (5 niveles, de <em>Muy bajo</em> a <em>Muy alto</em>).</li>
-              <li><strong>Copernicus GLO-30 DEM:</strong> elevación, pendiente del terreno (<em>#5 global</em>) e índice de depresiones locales TPI a 500 m (<em>#8 global</em>).</li>
-              <li><strong>Sentinel-2 Lluvias 2026:</strong> índice de humedad y agua superficial MNDWI (<em>#9 global</em>).</li>
+              <li><strong>Copernicus GLO-30 DEM:</strong> depresiones locales TPI a 500 m (<em>#4 global</em>), pendiente (<em>#3 con GLO-30; baja al #11 al usar FABDEM sin edificios</em>) y elevación.</li>
+              <li><strong>Sentinel-2 Lluvias 2026:</strong> humedad y agua superficial MNDWI (<em>#9 global</em>).</li>
             </ul>
           </article>
 
           <article class="pillar-card">
             <div class="pillar-top">
-              <span class="pillar-tag tag-drenaje">Pilar 3</span>
-              <span class="pillar-pct">6.6%</span>
+              <span class="pillar-tag tag-drenaje">Grupo 3 · 3 variables</span>
+              <span class="pillar-pct">7.3%</span>
             </div>
-            <h3>Presión y deterioro del drenaje</h3>
+            <h3>Presión sobre el drenaje</h3>
             <div class="bar-track"><div class="bar-fill fill-drenaje" style="width: 18%"></div></div>
             <p>
-              Casi la mitad de los reportes citan <strong>fugas o colapsos de drenaje y agua potable</strong>. Aunque este pilar solo aporta 3 variables frente a 19 de uso de suelo, <strong>Presión de drenaje AMG entró al puesto #6 individual más influyente de todo el modelo</strong>.
+              Casi la mitad de los reportes citan <strong>fugas o colapsos de drenaje</strong>. Aunque solo tiene 3 variables (por eso suma 7.3% en SHAP), <strong>Presión de drenaje AMG es el #5 individual</strong> y como grupo aislado <strong>empata con inundaciones</strong> (AUC <code>0.720</code> espacial / <code>0.776</code> en 2026; con 3 variables cada uno: <code>0.692</code> vs. <code>0.669</code>; permutación: <strong>8.4%</strong>).
             </p>
             <ul class="source-list">
               <li><strong>IMEPLAN:</strong> Presión sobre el funcionamiento del drenaje en el AMG (<em>Baja, Media, Alta</em> — cubre todo el territorio incluyendo la zona SIAPA).</li>
-              <li><strong>Control anti-sesgo:</strong> excluimos intencionalmente la red municipal periférica porque no incluye la zona SIAPA de GDL/Zapopan y habría introducido un atajo geográfico falso.</li>
+              <li><strong>Control anti-sesgo:</strong> excluimos la red municipal periférica porque no incluye la zona SIAPA de GDL/Zapopan y habría introducido un atajo geográfico falso.</li>
             </ul>
           </article>
         </div>
@@ -303,7 +315,7 @@
       <div class="container">
         <div class="section-head">
           <h2>Cómo se construyó el proyecto (Arquitectura Híbrida AWS + Local)</h2>
-          <p>Diseñamos un flujo reproducible y económico: AWS solo se encendió unos minutos para procesar imágenes satelitales cerca de su fuente en <code>us-west-2</code>, y todo el modelado corrió en CPU local a costo $0.</p>
+          <p>Flujo reproducible y económico: AWS solo se encendió unos minutos para procesar imágenes satelitales cerca de su fuente en <code>us-west-2</code>, y todo el modelado y validación corrió en CPU local.</p>
         </div>
 
         <div class="steps-grid">
@@ -314,18 +326,18 @@
           </div>
           <div class="step-card">
             <div class="step-num">02</div>
-            <h3>Satélites en AWS (EC2 → S3)</h3>
-            <p>Una instancia EC2 desplegada con <strong>Terraform</strong> generó 10 GeoTIFFs libres de nubes (20 m, <code>EPSG:32613</code>) comparando jun–oct 2020 vs. jun–oct 2026, con autodetección de calibración radiométrica para Sentinel-2C.</p>
+            <h3>Satélites calibrados en AWS</h3>
+            <p>Una EC2 desplegada con <strong>Terraform</strong> generó 10 GeoTIFFs libres de nubes (20 m, <code>EPSG:32613</code>) de jun–oct 2020 y 2026, con escala uniforme (<code>0.0001</code>, <code>offset = 0</code>) y deduplicación a una sola escena por fecha y mosaico.</p>
           </div>
           <div class="step-card">
             <div class="step-num">03</div>
-            <h3>Malla urbana de 250 m</h3>
-            <p>Cruzamos los 10 GeoTIFFs, las 8 capas oficiales de IMEPLAN y los 129 socavones sobre <strong>13,689 celdas urbanas</strong> (descartando bosque/barranca vacía para no inflar métricas), agrupadas en 82 bloques espaciales de 4 km.</p>
+            <h3>Malla urbana oficial de 250 m</h3>
+            <p>Cruzamos los 10 GeoTIFFs, las 8 capas oficiales de IMEPLAN y los 129 socavones sobre <strong>13,083 celdas urbanas oficiales</strong> (definidas 100% por capas IMEPLAN pre-2026, sin fuga temporal), agrupadas en 81 bloques espaciales de 4 km.</p>
           </div>
           <div class="step-card">
             <div class="step-num">04</div>
-            <h3>Modelado y validación estricta</h3>
-            <p>Comparamos Regresión Logística L2, Random Forest y LightGBM regularizados, evaluados por <strong>bloques espaciales</strong> y por <strong>tiempo (2020–2025 → 2026)</strong>, produciendo mapas para QGIS y esta web.</p>
+            <h3>Validación estricta y ablaciones</h3>
+            <p>Evaluamos Regresión Logística, Random Forest y LightGBM contra la <strong>línea base Catedral</strong> en 10 particiones espaciales, predicción 2026, anillos de distancia y ablaciones por fuente y grupo de factores.</p>
           </div>
         </div>
       </div>
@@ -335,22 +347,23 @@
     <section id="hallazgos" class="section">
       <div class="container">
         <div class="section-head">
-          <h2>Hallazgos exploratorios y explicabilidad del modelo</h2>
-          <p>Cambia de pestaña para explorar los patrones de los 129 socavones y los factores que más pesan en el algoritmo. Haz clic en cualquier imagen para ampliarla.</p>
+          <h2>Hallazgos exploratorios, anillos y explicabilidad del modelo</h2>
+          <p>Cambia de pestaña para explorar los patrones de los 129 socavones, la prueba por anillos frente a la Catedral y los factores asociados. Haz clic en cualquier imagen para ampliarla.</p>
         </div>
 
         <div class="tabs" role="tablist">
-          <button class="tab active" data-img="./img/shap_summary.png" data-caption="Top 15 variables más influyentes según TreeSHAP y aporte relativo de los 3 pilares causales.">Importancia (TreeSHAP)</button>
+          <button class="tab active" data-img="./img/rings_validation.png" data-caption="Evaluación por anillos de distancia a la Catedral (2026): al controlar la cercanía al centro, RandomForest supera a la línea base por +0.119 de AUC ponderado (IC 95%: +0.026 a +0.211), destacando entre 3 y 10 km.">Por anillos (vs. Catedral)</button>
+          <button class="tab" data-img="./img/shap_summary.png" data-caption="Top 15 variables más influyentes según TreeSHAP calibrado (domina poca vegetación NDVI 2026) y suma por grupo de factores asociados (depende del n° de variables; ver modelos por grupo).">Importancia (TreeSHAP)</button>
           <button class="tab" data-img="./img/03_socavones_por_temporada.png" data-caption="Estacionalidad: 84.5% de los socavones (109 de 129) ocurrieron en temporada de lluvias (jun–oct), con pico en julio.">Por temporada</button>
           <button class="tab" data-img="./img/01_socavones_por_anio.png" data-caption="Evolución anual 2020–2026: fuerte incremento registrado en 2024–2026 (55 socavones en 2026).">Por año</button>
           <button class="tab" data-img="./img/04_tipo_y_tamano_socavon.png" data-caption="Tipo y tamaño: fugas/colapsos de drenaje (35.7%) y lluvia/inundación (34.9%) lideran; 44 socavones superaron los 3 metros.">Tipo y tamaño</button>
           <button class="tab" data-img="./img/02_socavones_por_zona.png" data-caption="Distribución por municipio y colonias con mayor concentración de eventos registrados.">Por zona</button>
-          <button class="tab" data-img="./img/risk_map_preview.png" data-caption="Vista general del índice predictivo 0–100 sobre las 13,689 celdas urbanas con los socavones reales encima.">Mapa global 250 m</button>
+          <button class="tab" data-img="./img/risk_map_preview.png" data-caption="Mapa descriptivo del índice relativo 0–100 sobre las 13,083 celdas urbanas (ensamble ajustado con los 129 eventos; ver Validación para evaluación fuera de muestra).">Mapa descriptivo 250 m</button>
         </div>
 
         <div class="chart-stage">
-          <img id="activeChartImg" src="./img/shap_summary.png" alt="Gráfica de resultados SocavonesGDL" />
-          <p id="activeChartCaption" class="chart-caption">Top 15 variables más influyentes según TreeSHAP y aporte relativo de los 3 pilares causales.</p>
+          <img id="activeChartImg" src="./img/rings_validation.png" alt="Gráfica de resultados SocavonesGDL" />
+          <p id="activeChartCaption" class="chart-caption">Evaluación por anillos de distancia a la Catedral (2026): al controlar la cercanía al centro, RandomForest supera a la línea base por +0.119 de AUC ponderado (IC 95%: +0.026 a +0.211), destacando entre 3 y 10 km.</p>
         </div>
       </div>
     </section>
@@ -359,14 +372,14 @@
     <section id="validacion" class="section section-alt">
       <div class="container">
         <div class="section-head">
-          <h2>¿Qué tan bien predice realmente? (Validación sin trampa)</h2>
-          <p>En mapas, dividir los datos al azar engaña porque dos calles vecinas son casi idénticas. Por eso sometimos los modelos a <strong>dos pruebas estrictas</strong>:</p>
+          <h2>¿Qué tan bien predice realmente? (Validación frente a línea base exigente)</h2>
+          <p>En lugar de comparar contra el azar (nadie revisaría la ciudad al azar), medimos nuestros modelos contra una <strong>línea base exigente: cercanía al centro (Catedral de Guadalajara)</strong>, bajo dos pruebas estrictas:</p>
         </div>
 
         <div class="tables-grid">
           <div class="table-card">
-            <h3>1. Validación Espacial (bloques de 4 km nunca vistos)</h3>
-            <p class="table-desc">El modelo predice zonas enteras de 4 × 4 km que jamás vio durante el entrenamiento (5 folds).</p>
+            <h3>1. Validación Espacial (10 particiones × 5 folds, bloques de 4 km)</h3>
+            <p class="table-desc">Promedio de 10 particiones distintas de bloques de 4 × 4 km nunca vistos durante el entrenamiento.</p>
             <div class="table-scroll">
               <table>
                 <thead>
@@ -379,90 +392,106 @@
                   </tr>
                 </thead>
                 <tbody>
+                  <tr class="row-baseline">
+                    <td><code>Baseline_Catedral</code></td>
+                    <td>0.792</td>
+                    <td><strong>0.0382</strong></td>
+                    <td><strong>42.6%</strong></td>
+                    <td>56.5%</td>
+                  </tr>
                   <tr>
                     <td><code>LogReg_L2</code></td>
-                    <td>0.806</td>
-                    <td>0.0273</td>
-                    <td>43.5%</td>
-                    <td><strong>66.1%</strong></td>
+                    <td><strong>0.801</strong> ± 0.004</td>
+                    <td>0.0282</td>
+                    <td>37.3%</td>
+                    <td><strong>61.7%</strong></td>
                   </tr>
                   <tr class="row-best">
                     <td><code>RandomForest_Reg</code></td>
-                    <td><strong>0.817</strong></td>
-                    <td>0.0293</td>
-                    <td><strong>44.3%</strong></td>
-                    <td>61.7%</td>
+                    <td><strong>0.801</strong> ± 0.005</td>
+                    <td>0.0280</td>
+                    <td>37.2%</td>
+                    <td>59.7%</td>
                   </tr>
                   <tr>
                     <td><code>LightGBM_Reg</code></td>
-                    <td>0.784</td>
-                    <td>0.0252</td>
-                    <td>29.6%</td>
-                    <td>58.3%</td>
+                    <td>0.763 ± 0.011</td>
+                    <td>0.0214</td>
+                    <td>28.0%</td>
+                    <td>53.7%</td>
                   </tr>
                   <tr>
                     <td><code>Ensemble_Rank</code></td>
-                    <td>0.813</td>
-                    <td><strong>0.0300</strong></td>
-                    <td>42.6%</td>
-                    <td>63.5%</td>
+                    <td>0.799 ± 0.006</td>
+                    <td>0.0270</td>
+                    <td>36.3%</td>
+                    <td>57.5%</td>
                   </tr>
                 </tbody>
               </table>
             </div>
+            <p class="table-note">En bloques espaciales completos de 4 km ningún modelo supera de forma significativa a la centralidad (DeLong mediana <em>p</em> &gt; 0.50).</p>
           </div>
 
           <div class="table-card">
-            <h3>2. Validación Temporal (entrenado 2020–2025 → predice 2026)</h3>
-            <p class="table-desc">Sin usar ninguna variable de 2026, medimos cuántos de los 53 socavones de 2026 cayeron en las zonas de mayor riesgo.</p>
+            <h3>2. Validación Temporal (2020–2025 → predice 2026)</h3>
+            <p class="table-desc">Sin usar ninguna variable de 2026 (24 variables pre-2026), evaluamos los 53 sitios con socavón en 2026.</p>
             <div class="table-scroll">
               <table>
                 <thead>
                   <tr>
                     <th>Modelo</th>
-                    <th>ROC-AUC 2026</th>
+                    <th>AUC 2026</th>
                     <th>Top-10%</th>
                     <th>Top-20%</th>
                     <th>Nuevas Top-20%</th>
                   </tr>
                 </thead>
                 <tbody>
+                  <tr class="row-baseline">
+                    <td><code>Baseline_Catedral</code></td>
+                    <td>0.823</td>
+                    <td>47.2%</td>
+                    <td>62.3%</td>
+                    <td>63.3%</td>
+                  </tr>
                   <tr>
                     <td><code>LogReg_L2</code></td>
-                    <td>0.832</td>
-                    <td>47.2%</td>
+                    <td>0.824</td>
+                    <td>45.3%</td>
                     <td>67.9%</td>
                     <td>69.4%</td>
                   </tr>
                   <tr class="row-best">
                     <td><code>RandomForest_Reg</code></td>
-                    <td><strong>0.871</strong></td>
-                    <td><strong>50.9%</strong></td>
-                    <td><strong>75.5%</strong></td>
-                    <td><strong>73.5%</strong></td>
+                    <td><strong>0.856</strong></td>
+                    <td><strong>52.8%</strong></td>
+                    <td><strong>73.6%</strong></td>
+                    <td><strong>71.4%</strong></td>
                   </tr>
                   <tr>
                     <td><code>LightGBM_Reg</code></td>
-                    <td>0.837</td>
-                    <td><strong>50.9%</strong></td>
-                    <td>71.7%</td>
-                    <td>69.4%</td>
+                    <td>0.795</td>
+                    <td>41.5%</td>
+                    <td>69.8%</td>
+                    <td>67.3%</td>
                   </tr>
                   <tr>
                     <td><code>Ensemble_Rank</code></td>
-                    <td>0.858</td>
+                    <td>0.839</td>
                     <td>49.1%</td>
-                    <td>73.6%</td>
-                    <td>71.4%</td>
+                    <td>71.7%</td>
+                    <td><strong>71.4%</strong></td>
                   </tr>
                 </tbody>
               </table>
             </div>
+            <p class="table-note">RF vs. Catedral en 2026: ΔAUC = +0.033 (<em>p</em> = 0.053); Top-20% = 73.6% (IC 95%: 62–85%).</p>
           </div>
         </div>
 
         <div class="callout">
-          <strong>En palabras simples:</strong> si inspeccionaras el <strong>10%</strong> de la ciudad al azar, encontrarías solo 10% de los socavones del año siguiente. Con nuestro modelo entrenado hasta 2025, revisar ese mismo <strong>10% de zonas prioritarias</strong> habría cubierto el <strong>50.9% de los socavones de 2026</strong> (5× más eficiente), y el <strong>Top-20%</strong> cubrió el <strong>75.5%</strong> — incluso el <strong>73.5%</strong> en calles donde nunca antes había ocurrido un socavón.
+          <strong>Dónde agrega valor real el modelo:</strong> simplemente priorizar por cercanía a la Catedral ya captura <strong>62.3%</strong> (33 de 53) de los socavones de 2026. Nuestro <code>RandomForest_Reg</code> (entrenado sin ver 2026) sube a <strong>73.6%</strong> (39 de 53; <strong>71.4%</strong> en calles sin historial previo). La prueba más clara aparece al <strong>controlar la distancia al centro por anillos</strong>: dentro de cada franja de distancia, RF supera a la Catedral por <strong>+0.119 de AUC</strong> (<code>0.700</code> vs. <code>0.580</code>, IC 95%: <code>+0.026</code> a <code>+0.211</code>), duplicando aciertos entre 6 y 10 km (<strong>40% vs. 20%</strong>). Además, ninguna fuente sola (satélite <code>0.774</code>, DEM <code>0.723</code> o IMEPLAN <code>0.835</code>) logra este desempeño: <strong>el valor está en combinar las tres</strong>.
         </div>
       </div>
     </section>
@@ -471,16 +500,24 @@
     <section class="section">
       <div class="container">
         <div class="section-head">
-          <h2>Transparencia y limitaciones honestas</h2>
+          <h2>Transparencia, sensibilidad y limitaciones honestas</h2>
         </div>
         <div class="notes-grid">
           <div class="note-box">
-            <h4>Priorización, no bola de cristal</h4>
-            <p>El mapa estima <strong>riesgo relativo espacial</strong> para inspección preventiva (ej. con georradar o mantenimiento de colectores). Una zona fuera del Top-15% no significa "riesgo cero", especialmente si surge una obra puntual o una fuga repentina.</p>
+            <h4>Asociación para priorizar, no causalidad ni bola de cristal</h4>
+            <p>El modelo mide <strong>asociación espacial</strong> para priorizar inspección preventiva (ej. georradar o mantenimiento de colectores). En el <strong>Centro Histórico (0–3 km)</strong> la discriminación baja (AUC <code>0.58</code>, Top-20% <code>31%</code>), señal de que faltan planos oficiales de antigüedad y material de la red subterránea de SIAPA.</p>
           </div>
           <div class="note-box">
-            <h4>Sesgo de cobertura en prensa y reportes</h4>
-            <p>Los registros históricos reflejan mejor avenidas principales y colonias con mayor cobertura mediática o participación ciudadana. Sumar más reportes verificados y planos oficiales de antigüedad de red de SIAPA mejorará todavía más las siguientes versiones.</p>
+            <h4>Sesgo de cobertura en prensa y control por calles (OSM)</h4>
+            <p>Los reportes históricos concentran más visibilidad en avenidas y colonias densas. En una prueba de sensibilidad agregando la longitud de calles de <strong>OpenStreetMap</strong> por celda, el grupo de uso de suelo baja a ~49% pero <strong>sigue en primer lugar</strong> (calles ~27%, inundación ~21%, drenaje ~3%).</p>
+          </div>
+          <div class="note-box">
+            <h4>Relieve urbano: Copernicus GLO-30 vs. FABDEM</h4>
+            <p>El DEM global GLO-30 incluye parcialmente altura de azoteas en zona construida. Al sustituirlo en una prueba de sensibilidad por <strong>FABDEM</strong> (modelo sin edificios), el peso por grupo casi no cambia (~63.5 / 30.1 / 6.4%), pero la pendiente baja al puesto #11 mientras que las depresiones del terreno (<code>TPI p10</code>) suben al #2.</p>
+          </div>
+          <div class="note-box">
+            <h4>Calibración satelital y dominio 100% pre-2026</h4>
+            <p>Los compuestos Sentinel-2 aplican escala uniforme <code>0.0001</code> y <code>offset = 0</code> (sin desplazamiento artificial entre bandas) con deduplicación a una escena por fecha/mosaico. El dominio urbano (13,083 celdas) depende solo de capas oficiales de IMEPLAN, evitando cualquier fuga de información de 2026.</p>
           </div>
         </div>
       </div>

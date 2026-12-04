@@ -10,6 +10,7 @@
     ]
   ],
   "layers": [
+    "ndvi_low.png",
     "delta_ndvi.png",
     "delta_ndbi.png",
     "mndwi_wet.png",

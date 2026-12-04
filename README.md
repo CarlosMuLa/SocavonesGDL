@@ -14,24 +14,24 @@ Cada temporada de lluvias, decenas de calles y avenidas de Guadalajara, Zapopan,
 
 ---
 
-## ¿Por qué ocurren los socavones en nuestra ciudad?
+## ¿Qué factores analizamos en la ciudad?
 
-A partir de nuestra investigación sobre casos históricos en la ZMG, el proyecto analiza tres factores principales que se combinan bajo el pavimento:
+A partir de nuestra investigación sobre casos históricos en el AMG, el proyecto analiza tres grupos de factores asociados con el riesgo de socavones bajo el pavimento:
 
-1. **Cambio de uso de suelo y crecimiento urbano** 🏙️  
-   Al pavimentar zonas que antes absorbían agua y densificar colonias existentes, aumenta el escurrimiento superficial y la carga sobre el suelo.
-2. **Inundaciones y acumulación de agua** 🌧️  
-   Las tormentas intensas y las zonas donde el terreno concentra el agua saturan y erosionan rápidamente el subsuelo volcánico de Guadalajara.
-3. **Desgaste y presión sobre la red de drenaje y tuberías** 🚰  
-   Colectores antiguos, fugas de agua y tuberías rebasadas por el crecimiento de la ciudad lavan la tierra por debajo del asfalto hasta que el pavimento colapsa.
+1. **Uso de suelo, poca vegetación y densificación urbana** 🏙️  
+   Zonas urbanas densas y muy pavimentadas (poca vegetación, incremento de construcción permitido y colonias consolidadas) reducen la filtración natural del agua y aumentan la carga sobre el suelo.
+2. **Inundaciones y topografía del terreno** 🌧️  
+   El 84.5% de los socavones registrados ocurrió en temporada de lluvias (jun–oct). Las depresiones y zonas de acumulación de agua erosionan rápidamente el subsuelo volcánico de Guadalajara.
+3. **Presión sobre la red de drenaje** 🚰  
+   Colectores antiguos, fugas de agua y tuberías rebasadas por el crecimiento urbano lavan el suelo bajo el asfalto hasta provocar el colapso.
 
 ---
 
 ## ¿Con qué información trabajamos?
 
-Combinamos tres tipos de fuentes para entender el panorama completo de la ciudad:
+Combinamos tres tipos de fuentes complementarias (ninguna por sí sola supera la referencia de cercanía al centro; el valor surge al combinar las tres):
 
-- **Registros históricos de prensa (2020–2026):** más de 130 socavones documentados y verificados en medios locales del Área Metropolitana de Guadalajara.
+- **Registros históricos de prensa (2020–2026):** 129 socavones documentados y verificados en el Área Metropolitana de Guadalajara.
 - **Reportes ciudadanos:** ubicaciones y detalles enviados directamente por vecinos de la ZMG a través de la aplicación ciudadana [ZocavonesApp](https://github.com/CarlosMuLa/ZocavonesApp).
 - **Imágenes satelitales y mapas públicos oficiales:** fotografías satelitales para medir cómo ha cambiado la vegetación y el pavimento a lo largo de los años, modelos de elevación del terreno y capas oficiales de **IMEPLAN** e **INEGI** (riesgo de inundaciones, red y presión del drenaje, crecimiento poblacional, densidad y licencias de urbanización).
 

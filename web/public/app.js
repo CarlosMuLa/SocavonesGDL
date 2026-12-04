@@ -33,6 +33,15 @@ const layerAlto = L.layerGroup().addTo(map);
 const layerSinkholes = L.layerGroup().addTo(map);
 
 const OVERLAY_SPECS = {
+  ndvi_low: {
+    title: "Poca vegetación / suelo gris (NDVI 2026)",
+    file: "./layers/ndvi_low.png",
+    legend: [
+      ["#cbd5e1", "Vegetación escasa (<0.28)"],
+      ["#64748b", "Urbano denso (<0.18)"],
+      ["#1e293b", "Pavimento continuo (<0.10)"],
+    ],
+  },
   delta_ndvi: {
     title: "Pérdida de vegetación (ΔNDVI 2020–26)",
     file: "./layers/delta_ndvi.png",
@@ -140,8 +149,9 @@ function cellPopupHtml(p) {
       </span>
       <div class="popup-title">Celda urbana 250 m #${escapeHtml(p.cell_id)}</div>
       <div class="popup-meta">
-        <strong>Principales factores aquí:</strong>
+        <strong>Principales factores asociados aquí:</strong>
         <ul style="margin:4px 0 8px; padding-left:16px;">${drivers}</ul>
+        <strong>Vegetación NDVI 2026:</strong> ${p.ndvi_2026_mean != null ? Number(p.ndvi_2026_mean).toFixed(2) : "Sin dato"}<br/>
         <strong>Presión drenaje:</strong> ${presionLabel(p.presion_drenaje_max)}<br/>
         <strong>Riesgo inundación:</strong> ${inundacionLabel(p.riesgo_inundacion_max)}<br/>
         <strong>Intensidad CUS máx:</strong> ${Number(p.cus_intensidad_max || 0).toFixed(1)}<br/>
@@ -254,7 +264,7 @@ async function initMapData() {
     allSinkholeFeatures = sinkData.features || [];
     renderSinkholes();
     updateLegend();
-    statusEl.textContent = `${riskData.features.length.toLocaleString("es-MX")} zonas + 7 capas listas`;
+    statusEl.textContent = `${riskData.features.length.toLocaleString("es-MX")} zonas + 8 capas listas`;
     setTimeout(() => {
       statusEl.style.opacity = "0";
       statusEl.style.transition = "opacity 0.5s";
