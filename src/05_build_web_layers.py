@@ -34,6 +34,7 @@ RASTERS_DIR = Path("data/processed/rasters")
 GRID_PARQUET = Path("data/processed/grid_250m_features.parquet")
 RISK_CELLS_SRC = Path("outputs/risk_cells_zmg.geojson")
 SINKHOLES_SRC = Path("data/processed/sinkholes_clean.geojson")
+METRICS_SRC = Path("outputs/model_metrics.json")
 MODEL_IMG_DIR = Path("outputs/model")
 EDA_IMG_DIR = Path("outputs/eda")
 
@@ -311,6 +312,9 @@ def main() -> None:
             keep_props=["fecha", "anio", "calle", "cruces", "colonia", "municipio", "causa_raw", "causa_normalizada", "tamano"],
             digits=5,
         )
+    if METRICS_SRC.exists():
+        shutil.copy2(METRICS_SRC, OUT_DATA_DIR / "model_metrics.json")
+        print(f"  model_metrics.json: {(OUT_DATA_DIR / 'model_metrics.json').stat().st_size / 1024:.1f} KB")
 
     print("4/4 Copiando gráficas actualizadas a web/public/img/...")
     copied = []

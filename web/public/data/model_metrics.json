@@ -1,0 +1,723 @@
+{
+  "domain_cells": 13083,
+  "positive_cells_total": 115,
+  "positive_cells_2020_2025": 66,
+  "positive_cells_2026": 53,
+  "n_features_total": 32,
+  "n_features_pre2026": 24,
+  "spatial_repeats": 10,
+  "spatial_cv": {
+    "Baseline_Catedral": {
+      "roc_auc": 0.7924362309899954,
+      "roc_auc_std": 0.0,
+      "roc_auc_min": 0.7924362309899954,
+      "roc_auc_max": 0.7924362309899954,
+      "pr_auc": 0.03824532008268022,
+      "pr_auc_std": 0.0,
+      "capture_top10": 0.4260869565217391,
+      "capture_top20": 0.5652173913043478,
+      "capture_top30": 0.7217391304347827,
+      "delta_auc_vs_catedral": 0.0,
+      "delong_p_median": 1.0
+    },
+    "LogReg_L2": {
+      "roc_auc": 0.8009322613523588,
+      "roc_auc_std": 0.004389474067282548,
+      "roc_auc_min": 0.7925844218544644,
+      "roc_auc_max": 0.8060369337231446,
+      "pr_auc": 0.028182307255466617,
+      "pr_auc_std": 0.0008453521473536284,
+      "capture_top10": 0.37304347826086953,
+      "capture_top20": 0.6173913043478261,
+      "capture_top30": 0.7521739130434784,
+      "delta_auc_vs_catedral": 0.008496030362363594,
+      "delong_p_median": 0.5176678557705081
+    },
+    "RandomForest_Reg": {
+      "roc_auc": 0.8010908456937479,
+      "roc_auc_std": 0.004586725253419145,
+      "roc_auc_min": 0.7913009950915966,
+      "roc_auc_max": 0.8083751307566451,
+      "pr_auc": 0.02800217153015728,
+      "pr_auc_std": 0.0011389724422909374,
+      "capture_top10": 0.3721739130434783,
+      "capture_top20": 0.5973913043478262,
+      "capture_top30": 0.7539130434782608,
+      "delta_auc_vs_catedral": 0.008654614703752495,
+      "delong_p_median": 0.5360921289612532
+    },
+    "LightGBM_Reg": {
+      "roc_auc": 0.7634514054662983,
+      "roc_auc_std": 0.011339649877987586,
+      "roc_auc_min": 0.7455120296113511,
+      "roc_auc_max": 0.775001341093796,
+      "pr_auc": 0.02135082333757548,
+      "pr_auc_std": 0.0015017226712334363,
+      "capture_top10": 0.28,
+      "capture_top20": 0.5373913043478261,
+      "capture_top30": 0.6791304347826086,
+      "delta_auc_vs_catedral": -0.028984825523697057,
+      "delong_p_median": 0.14356321581520717
+    },
+    "Ensemble_Rank": {
+      "roc_auc": 0.7989529745460398,
+      "roc_auc_std": 0.0061676180384318035,
+      "roc_auc_min": 0.789495882842046,
+      "roc_auc_max": 0.8060848778263552,
+      "pr_auc": 0.027010368043984094,
+      "pr_auc_std": 0.001416226524779254,
+      "capture_top10": 0.3626086956521739,
+      "capture_top20": 0.5747826086956522,
+      "capture_top30": 0.7521739130434782,
+      "delta_auc_vs_catedral": 0.006516743556044424,
+      "delong_p_median": 0.5595370159353465
+    }
+  },
+  "temporal_2026": {
+    "Baseline_Catedral": {
+      "roc_auc_2026": 0.823346703543347,
+      "pr_auc_2026": 0.019716507195277382,
+      "capture_top10_2026": 0.4716981132075472,
+      "capture_top20_2026": 0.6226415094339622,
+      "capture_top20_ci95_low": 0.49056603773584906,
+      "capture_top20_ci95_high": 0.7547169811320755,
+      "roc_auc_2026_new_cells": 0.8307529365848745,
+      "capture_top20_2026_new_cells": 0.6326530612244898,
+      "delta_auc_vs_catedral": 0.0,
+      "delta_auc_ci95_low": 0.0,
+      "delta_auc_ci95_high": 0.0,
+      "delong_p_vs_catedral": 1.0
+    },
+    "LogReg_L2": {
+      "roc_auc_2026": 0.8242111817431472,
+      "pr_auc_2026": 0.015783533096450694,
+      "capture_top10_2026": 0.4528301886792453,
+      "capture_top20_2026": 0.6792452830188679,
+      "capture_top20_ci95_low": 0.5471698113207547,
+      "capture_top20_ci95_high": 0.7924528301886793,
+      "roc_auc_2026_new_cells": 0.8219305921011217,
+      "capture_top20_2026_new_cells": 0.6938775510204082,
+      "delta_auc_vs_catedral": 0.0008644781998004003,
+      "delta_auc_ci95_low": -0.03713026444023143,
+      "delta_auc_ci95_high": 0.03885922083983223,
+      "delong_p_vs_catedral": 0.9644307451320937
+    },
+    "RandomForest_Reg": {
+      "roc_auc_2026": 0.8563358867055706,
+      "pr_auc_2026": 0.030246615132691904,
+      "capture_top10_2026": 0.5283018867924528,
+      "capture_top20_2026": 0.7358490566037735,
+      "capture_top20_ci95_low": 0.6221698113207547,
+      "capture_top20_ci95_high": 0.8490566037735849,
+      "roc_auc_2026_new_cells": 0.8525538531266917,
+      "capture_top20_2026_new_cells": 0.7142857142857143,
+      "delta_auc_vs_catedral": 0.032989183162223545,
+      "delta_auc_ci95_low": -0.00035333652429748313,
+      "delta_auc_ci95_high": 0.06633170284874457,
+      "delong_p_vs_catedral": 0.052477731785765216
+    },
+    "LightGBM_Reg": {
+      "roc_auc_2026": 0.7949716908730216,
+      "pr_auc_2026": 0.017947302586513107,
+      "capture_top10_2026": 0.41509433962264153,
+      "capture_top20_2026": 0.6981132075471698,
+      "capture_top20_ci95_low": 0.5660377358490566,
+      "capture_top20_ci95_high": 0.8113207547169812,
+      "roc_auc_2026_new_cells": 0.7844167432549825,
+      "capture_top20_2026_new_cells": 0.673469387755102,
+      "delta_auc_vs_catedral": -0.028375012670325384,
+      "delta_auc_ci95_low": -0.08388756268839609,
+      "delta_auc_ci95_high": 0.02713753734774533,
+      "delong_p_vs_catedral": 0.3164268808652324
+    },
+    "Ensemble_Rank": {
+      "roc_auc_2026": 0.8394343966753066,
+      "pr_auc_2026": 0.03059072659436463,
+      "capture_top10_2026": 0.49056603773584906,
+      "capture_top20_2026": 0.7169811320754716,
+      "capture_top20_ci95_low": 0.6033018867924528,
+      "capture_top20_ci95_high": 0.8301886792452831,
+      "roc_auc_2026_new_cells": 0.8341616412141661,
+      "capture_top20_2026_new_cells": 0.7142857142857143,
+      "delta_auc_vs_catedral": 0.01608769313195968,
+      "delta_auc_ci95_low": -0.02200409920529467,
+      "delta_auc_ci95_high": 0.05417948546921403,
+      "delong_p_vs_catedral": 0.4077999319842548
+    }
+  },
+  "rings_2026": {
+    "rings": [
+      {
+        "ring": "0–3 km",
+        "n_cells": 453,
+        "n_pos": 13,
+        "auc_rf": 0.5769230769230769,
+        "auc_catedral": 0.4840909090909091,
+        "delta_auc": 0.09283216783216774,
+        "capture_top20_rf": 0.3076923076923077,
+        "capture_top20_catedral": 0.23076923076923078
+      },
+      {
+        "ring": "3–6 km",
+        "n_cells": 1360,
+        "n_pos": 16,
+        "auc_rf": 0.7272135416666666,
+        "auc_catedral": 0.5739397321428571,
+        "delta_auc": 0.15327380952380953,
+        "capture_top20_rf": 0.375,
+        "capture_top20_catedral": 0.25
+      },
+      {
+        "ring": "6–10 km",
+        "n_cells": 2989,
+        "n_pos": 15,
+        "auc_rf": 0.6858103564223269,
+        "auc_catedral": 0.5098408428603453,
+        "delta_auc": 0.17596951356198165,
+        "capture_top20_rf": 0.4,
+        "capture_top20_catedral": 0.2
+      },
+      {
+        "ring": ">10 km",
+        "n_cells": 8281,
+        "n_pos": 9,
+        "auc_rf": 0.8505802707930367,
+        "auc_catedral": 0.846953578336557,
+        "delta_auc": 0.003626692456479619,
+        "capture_top20_rf": 0.5555555555555556,
+        "capture_top20_catedral": 0.6666666666666666
+      }
+    ],
+    "weighted_auc_rf": 0.6995810273611113,
+    "weighted_auc_catedral": 0.5801209883094665,
+    "weighted_delta_auc": 0.11946003905164482,
+    "weighted_delta_ci95_low": 0.025587695477066984,
+    "weighted_delta_ci95_high": 0.21086175167724794
+  },
+  "rings_spatial": {
+    "rings": [
+      {
+        "ring": "0–3 km",
+        "n_cells": 453,
+        "n_pos": 27,
+        "auc_rf": 0.5091288471570161,
+        "auc_catedral": 0.48852373500260826,
+        "delta_auc": 0.020605112154407856,
+        "capture_top20_rf": 0.3333333333333333,
+        "capture_top20_catedral": 0.25925925925925924
+      },
+      {
+        "ring": "3–6 km",
+        "n_cells": 1360,
+        "n_pos": 30,
+        "auc_rf": 0.6159398496240601,
+        "auc_catedral": 0.5888972431077695,
+        "delta_auc": 0.027042606516290646,
+        "capture_top20_rf": 0.36666666666666664,
+        "capture_top20_catedral": 0.3
+      },
+      {
+        "ring": "6–10 km",
+        "n_cells": 2989,
+        "n_pos": 33,
+        "auc_rf": 0.6466867593389921,
+        "auc_catedral": 0.5324250625333169,
+        "delta_auc": 0.11426169680567522,
+        "capture_top20_rf": 0.30303030303030304,
+        "capture_top20_catedral": 0.18181818181818182
+      },
+      {
+        "ring": ">10 km",
+        "n_cells": 8281,
+        "n_pos": 25,
+        "auc_rf": 0.7594282945736435,
+        "auc_catedral": 0.7426405038759689,
+        "delta_auc": 0.016787790697674554,
+        "capture_top20_rf": 0.6,
+        "capture_top20_catedral": 0.6
+      }
+    ],
+    "weighted_auc_rf": 0.6308786502999049,
+    "weighted_auc_catedral": 0.5825486765113234,
+    "weighted_delta_auc": 0.048329973788581504,
+    "weighted_delta_ci95_low": -0.01479995648807753,
+    "weighted_delta_ci95_high": 0.11178989281325433
+  },
+  "source_ablation": {
+    "Satélite (Sentinel-2)": {
+      "n_features_spatial": 10,
+      "n_features_2026": 2,
+      "spatial_auc_mean": 0.7618793417911649,
+      "spatial_auc_std": 0.004734992550100828,
+      "temporal_auc_2026": 0.7736116943483109,
+      "temporal_top20_2026": 0.49056603773584906,
+      "delta_2026_vs_catedral": -0.04973500919503593,
+      "delta_2026_ci95_low": -0.10606190354515402,
+      "delta_2026_ci95_high": 0.006591885155082154,
+      "delong_p_2026_vs_catedral": 0.08352470516563272
+    },
+    "Relieve (Copernicus DEM)": {
+      "n_features_spatial": 5,
+      "n_features_2026": 5,
+      "spatial_auc_mean": 0.6267178405707695,
+      "spatial_auc_std": 0.012565234393613631,
+      "temporal_auc_2026": 0.7225720036490537,
+      "temporal_top20_2026": 0.4528301886792453,
+      "delta_2026_vs_catedral": -0.10077469989429311,
+      "delta_2026_ci95_low": -0.14982013608291372,
+      "delta_2026_ci95_high": -0.051729263705672504,
+      "delong_p_2026_vs_catedral": 5.6449902259859546e-05
+    },
+    "Planeación (IMEPLAN)": {
+      "n_features_spatial": 17,
+      "n_features_2026": 17,
+      "spatial_auc_mean": 0.7875823096317356,
+      "spatial_auc_std": 0.004019049390725411,
+      "temporal_auc_2026": 0.8351351742712753,
+      "temporal_top20_2026": 0.6415094339622641,
+      "delta_2026_vs_catedral": 0.011788470727928324,
+      "delta_2026_ci95_low": -0.024167064900035985,
+      "delta_2026_ci95_high": 0.04774400635589263,
+      "delong_p_2026_vs_catedral": 0.52048457003121
+    },
+    "Todas combinadas (Satélite + DEM + IMEPLAN)": {
+      "n_features_spatial": 32,
+      "n_features_2026": 24,
+      "spatial_auc_mean": 0.8010908456937479,
+      "spatial_auc_std": 0.004586725253419145,
+      "temporal_auc_2026": 0.8563358867055706,
+      "temporal_top20_2026": 0.7358490566037735,
+      "delta_2026_vs_catedral": 0.032989183162223545,
+      "delta_2026_ci95_low": -0.00035333652429748313,
+      "delta_2026_ci95_high": 0.06633170284874457,
+      "delong_p_2026_vs_catedral": 0.052477731785765216
+    }
+  },
+  "factor_ablation": {
+    "Uso de suelo y densificación": {
+      "n_features_spatial": 19,
+      "n_features_2026": 13,
+      "spatial_auc_mean": 0.7980352305340235,
+      "spatial_auc_std": 0.004352981851733156,
+      "temporal_auc_2026": 0.8351163497878625,
+      "temporal_top20_2026": 0.6792452830188679,
+      "delta_2026_vs_catedral": 0.011769646244515597,
+      "delta_2026_ci95_low": -0.024543847849369034,
+      "delta_2026_ci95_high": 0.04808314033840023,
+      "delong_p_2026_vs_catedral": 0.5252665338902152
+    },
+    "Inundaciones y topografía": {
+      "n_features_spatial": 10,
+      "n_features_2026": 8,
+      "spatial_auc_mean": 0.7404251937880536,
+      "spatial_auc_std": 0.00557090403210637,
+      "temporal_auc_2026": 0.755745087533848,
+      "temporal_top20_2026": 0.5283018867924528,
+      "delta_2026_vs_catedral": -0.06760161600949899,
+      "delta_2026_ci95_low": -0.12236428172068091,
+      "delta_2026_ci95_high": -0.012838950298317067,
+      "delong_p_2026_vs_catedral": 0.015543060153634713,
+      "delta_2026_vs_drenaje": -0.02035505871790766,
+      "delta_2026_vs_drenaje_ci95_low": -0.08034770216477277,
+      "delta_2026_vs_drenaje_ci95_high": 0.03963758472895745,
+      "delong_p_vs_drenaje": 0.5060497030857847
+    },
+    "Presión sobre el drenaje": {
+      "n_features_spatial": 3,
+      "n_features_2026": 3,
+      "spatial_auc_mean": 0.7201597577984604,
+      "spatial_auc_std": 0.015070781971467833,
+      "temporal_auc_2026": 0.7761001462517557,
+      "temporal_top20_2026": 0.49056603773584906,
+      "delta_2026_vs_catedral": -0.04724655729159133,
+      "delta_2026_ci95_low": -0.1082379606105679,
+      "delta_2026_ci95_high": 0.013744846027385245,
+      "delong_p_2026_vs_catedral": 0.12894579869988132
+    }
+  },
+  "equal_3var_medians": {
+    "Uso de suelo y densificación": 0.7429039374513853,
+    "Inundaciones y topografía": 0.6691897111283963,
+    "Presión sobre el drenaje": 0.691961483786176
+  },
+  "permutation_group_shares_2026": {
+    "Uso de suelo y densificación": 83.80130165391544,
+    "Inundaciones y topografía": 7.817996945797422,
+    "Presión sobre el drenaje": 8.38070140028713
+  },
+  "shap_model": "RandomForest_Reg",
+  "shap_group_pct": {
+    "Inundaciones y topografía": 17.74,
+    "Presión sobre el drenaje": 15.11,
+    "Uso de suelo y densificación": 67.15
+  },
+  "shap_top15": [
+    {
+      "rank_rf": 1,
+      "rank_lgbm": 1,
+      "feature": "ndvi_2026_mean",
+      "label": "Vegetación NDVI 2026",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.0404,
+      "share_pct_rf": 9.41,
+      "share_pct_lgbm": 18.03
+    },
+    {
+      "rank_rf": 2,
+      "rank_lgbm": 7,
+      "feature": "ndvi_2020_mean",
+      "label": "Vegetación NDVI 2020",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.03964,
+      "share_pct_rf": 9.23,
+      "share_pct_lgbm": 5.86
+    },
+    {
+      "rank_rf": 3,
+      "rank_lgbm": 2,
+      "feature": "cus_intensidad_max",
+      "label": "Intensidad CUS máx (densificación)",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.03555,
+      "share_pct_rf": 8.28,
+      "share_pct_lgbm": 8.88
+    },
+    {
+      "rank_rf": 4,
+      "rank_lgbm": 22,
+      "feature": "ndbi_2026_mean",
+      "label": "Superficie pavimentada NDBI 2026",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.03393,
+      "share_pct_rf": 7.9,
+      "share_pct_lgbm": 0.61
+    },
+    {
+      "rank_rf": 5,
+      "rank_lgbm": 5,
+      "feature": "presion_drenaje_mean",
+      "label": "Presión drenaje AMG (media)",
+      "group": "Presión sobre el drenaje",
+      "mean_abs_shap": 0.02703,
+      "share_pct_rf": 6.3,
+      "share_pct_lgbm": 7.27
+    },
+    {
+      "rank_rf": 6,
+      "rank_lgbm": 12,
+      "feature": "ndbi_2020_mean",
+      "label": "Superficie pavimentada NDBI 2020",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.02387,
+      "share_pct_rf": 5.56,
+      "share_pct_lgbm": 2.92
+    },
+    {
+      "rank_rf": 7,
+      "rank_lgbm": 30,
+      "feature": "presion_drenaje_max",
+      "label": "Presión drenaje AMG (máx)",
+      "group": "Presión sobre el drenaje",
+      "mean_abs_shap": 0.02075,
+      "share_pct_rf": 4.83,
+      "share_pct_lgbm": 0.0
+    },
+    {
+      "rank_rf": 8,
+      "rank_lgbm": 25,
+      "feature": "has_cus_incremento",
+      "label": "Zona con incremento CUS",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.01949,
+      "share_pct_rf": 4.54,
+      "share_pct_lgbm": 0.32
+    },
+    {
+      "rank_rf": 9,
+      "rank_lgbm": 31,
+      "feature": "presion_drenaje_high",
+      "label": "Presión drenaje ALTA",
+      "group": "Presión sobre el drenaje",
+      "mean_abs_shap": 0.0171,
+      "share_pct_rf": 3.98,
+      "share_pct_lgbm": 0.0
+    },
+    {
+      "rank_rf": 10,
+      "rank_lgbm": 9,
+      "feature": "mndwi_wet_2026_mean",
+      "label": "Humedad superficial MNDWI 2026",
+      "group": "Inundaciones y topografía",
+      "mean_abs_shap": 0.01628,
+      "share_pct_rf": 3.79,
+      "share_pct_lgbm": 4.33
+    },
+    {
+      "rank_rf": 11,
+      "rank_lgbm": 21,
+      "feature": "delta_ndbi_2020_2026_mean",
+      "label": "Cambio pavimento ΔNDBI (media)",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.01548,
+      "share_pct_rf": 3.61,
+      "share_pct_lgbm": 0.71
+    },
+    {
+      "rank_rf": 12,
+      "rank_lgbm": 20,
+      "feature": "mndwi_wet_2026_p90",
+      "label": "Humedad extrema MNDWI 2026 (p90)",
+      "group": "Inundaciones y topografía",
+      "mean_abs_shap": 0.01501,
+      "share_pct_rf": 3.5,
+      "share_pct_lgbm": 0.99
+    },
+    {
+      "rank_rf": 13,
+      "rank_lgbm": 14,
+      "feature": "delta_ndvi_2020_2026_mean",
+      "label": "Cambio vegetación ΔNDVI (media)",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.01444,
+      "share_pct_rf": 3.36,
+      "share_pct_lgbm": 2.51
+    },
+    {
+      "rank_rf": 14,
+      "rank_lgbm": 27,
+      "feature": "dinamica_disminucion",
+      "label": "Colonia antigua / despoblamiento",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.0135,
+      "share_pct_rf": 3.14,
+      "share_pct_lgbm": 0.14
+    },
+    {
+      "rank_rf": 15,
+      "rank_lgbm": 8,
+      "feature": "delta_ndbi_2020_2026_p90",
+      "label": "Cambio pavimento ΔNDBI (p90)",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.01143,
+      "share_pct_rf": 2.66,
+      "share_pct_lgbm": 5.25
+    }
+  ],
+  "shap_rf_pre2026_group_pct": {
+    "Inundaciones y topografía": 20.12,
+    "Presión sobre el drenaje": 16.25,
+    "Uso de suelo y densificación": 63.63
+  },
+  "shap_rf_pre2026_top10": [
+    {
+      "rank": 1,
+      "feature": "ndvi_2020_mean",
+      "label": "Vegetación NDVI 2020",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.06369,
+      "share_pct": 15.51
+    },
+    {
+      "rank": 2,
+      "feature": "ndbi_2020_mean",
+      "label": "Superficie pavimentada NDBI 2020",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.04736,
+      "share_pct": 11.54
+    },
+    {
+      "rank": 3,
+      "feature": "cus_intensidad_max",
+      "label": "Intensidad CUS máx (densificación)",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.03528,
+      "share_pct": 8.59
+    },
+    {
+      "rank": 4,
+      "feature": "presion_drenaje_mean",
+      "label": "Presión drenaje AMG (media)",
+      "group": "Presión sobre el drenaje",
+      "mean_abs_shap": 0.03422,
+      "share_pct": 8.34
+    },
+    {
+      "rank": 5,
+      "feature": "has_cus_incremento",
+      "label": "Zona con incremento CUS",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.03272,
+      "share_pct": 7.97
+    },
+    {
+      "rank": 6,
+      "feature": "presion_drenaje_max",
+      "label": "Presión drenaje AMG (máx)",
+      "group": "Presión sobre el drenaje",
+      "mean_abs_shap": 0.01872,
+      "share_pct": 4.56
+    },
+    {
+      "rank": 7,
+      "feature": "slope_deg_mean",
+      "label": "Pendiente media (°)",
+      "group": "Inundaciones y topografía",
+      "mean_abs_shap": 0.01625,
+      "share_pct": 3.96
+    },
+    {
+      "rank": 8,
+      "feature": "riesgo_inundacion_mean",
+      "label": "Riesgo inundación IMEPLAN (media)",
+      "group": "Inundaciones y topografía",
+      "mean_abs_shap": 0.01507,
+      "share_pct": 3.67
+    },
+    {
+      "rank": 9,
+      "feature": "densidad_pob_2020_mean",
+      "label": "Densidad poblacional media",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.01502,
+      "share_pct": 3.66
+    },
+    {
+      "rank": 10,
+      "feature": "densidad_pob_2020_max",
+      "label": "Densidad poblacional máx",
+      "group": "Uso de suelo y densificación",
+      "mean_abs_shap": 0.01485,
+      "share_pct": 3.62
+    }
+  ],
+  "shap_lgbm_comparison": {
+    "model": "LightGBM_Reg",
+    "group_pct": {
+      "Inundaciones y topografía": 30.98,
+      "Presión sobre el drenaje": 7.27,
+      "Uso de suelo y densificación": 61.74
+    },
+    "top15": [
+      {
+        "rank": 1,
+        "feature": "ndvi_2026_mean",
+        "label": "Vegetación NDVI 2026",
+        "group": "Uso de suelo y densificación",
+        "mean_abs_shap": 0.6956,
+        "share_pct": 18.03
+      },
+      {
+        "rank": 2,
+        "feature": "cus_intensidad_max",
+        "label": "Intensidad CUS máx (densificación)",
+        "group": "Uso de suelo y densificación",
+        "mean_abs_shap": 0.3424,
+        "share_pct": 8.88
+      },
+      {
+        "rank": 3,
+        "feature": "slope_deg_mean",
+        "label": "Pendiente media (°)",
+        "group": "Inundaciones y topografía",
+        "mean_abs_shap": 0.3312,
+        "share_pct": 8.59
+      },
+      {
+        "rank": 4,
+        "feature": "tpi_local_p10",
+        "label": "Depresión topográfica TPI (p10)",
+        "group": "Inundaciones y topografía",
+        "mean_abs_shap": 0.3065,
+        "share_pct": 7.94
+      },
+      {
+        "rank": 5,
+        "feature": "presion_drenaje_mean",
+        "label": "Presión drenaje AMG (media)",
+        "group": "Presión sobre el drenaje",
+        "mean_abs_shap": 0.2806,
+        "share_pct": 7.27
+      },
+      {
+        "rank": 6,
+        "feature": "densidad_pob_2020_mean",
+        "label": "Densidad poblacional media",
+        "group": "Uso de suelo y densificación",
+        "mean_abs_shap": 0.2762,
+        "share_pct": 7.16
+      },
+      {
+        "rank": 7,
+        "feature": "ndvi_2020_mean",
+        "label": "Vegetación NDVI 2020",
+        "group": "Uso de suelo y densificación",
+        "mean_abs_shap": 0.2261,
+        "share_pct": 5.86
+      },
+      {
+        "rank": 8,
+        "feature": "delta_ndbi_2020_2026_p90",
+        "label": "Cambio pavimento ΔNDBI (p90)",
+        "group": "Uso de suelo y densificación",
+        "mean_abs_shap": 0.2027,
+        "share_pct": 5.25
+      },
+      {
+        "rank": 9,
+        "feature": "mndwi_wet_2026_mean",
+        "label": "Humedad superficial MNDWI 2026",
+        "group": "Inundaciones y topografía",
+        "mean_abs_shap": 0.1672,
+        "share_pct": 4.33
+      },
+      {
+        "rank": 10,
+        "feature": "delta_ndvi_2020_2026_p10",
+        "label": "Cambio vegetación ΔNDVI (p10)",
+        "group": "Uso de suelo y densificación",
+        "mean_abs_shap": 0.128,
+        "share_pct": 3.32
+      },
+      {
+        "rank": 11,
+        "feature": "riesgo_inundacion_mean",
+        "label": "Riesgo inundación IMEPLAN (media)",
+        "group": "Inundaciones y topografía",
+        "mean_abs_shap": 0.1136,
+        "share_pct": 2.95
+      },
+      {
+        "rank": 12,
+        "feature": "ndbi_2020_mean",
+        "label": "Superficie pavimentada NDBI 2020",
+        "group": "Uso de suelo y densificación",
+        "mean_abs_shap": 0.1127,
+        "share_pct": 2.92
+      },
+      {
+        "rank": 13,
+        "feature": "licencias_urb_500m",
+        "label": "Licencias urbanización (500 m)",
+        "group": "Uso de suelo y densificación",
+        "mean_abs_shap": 0.0992,
+        "share_pct": 2.57
+      },
+      {
+        "rank": 14,
+        "feature": "delta_ndvi_2020_2026_mean",
+        "label": "Cambio vegetación ΔNDVI (media)",
+        "group": "Uso de suelo y densificación",
+        "mean_abs_shap": 0.0968,
+        "share_pct": 2.51
+      },
+      {
+        "rank": 15,
+        "feature": "dem_elevation_mean",
+        "label": "Elevación DEM (m)",
+        "group": "Inundaciones y topografía",
+        "mean_abs_shap": 0.0904,
+        "share_pct": 2.34
+      }
+    ]
+  }
+}

@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import math
 from pathlib import Path
 
 import geopandas as gpd
@@ -653,12 +654,112 @@ def evaluate_source_and_factor_ablations(
     return source_results, factor_results, equal3_medians, perm_shares
 
 
+def _shapley_weights(k: int) -> np.ndarray:
+    """Pesos exactos de Shapley w[s] = s!(k - s - 1)! / k! para s = 0..k-1."""
+    fact_k = math.factorial(k)
+    return np.array([math.factorial(s) * math.factorial(k - s - 1) / fact_k for s in range(k)], dtype="float64")
+
+
+def exact_treeshap_sklearn_tree(tree_, X: np.ndarray) -> tuple[float, np.ndarray]:
+    """TreeSHAP exacto (path-dependent, Lundberg et al. 2020) vectorizado sobre un árbol sklearn."""
+    children_left = tree_.children_left
+    children_right = tree_.children_right
+    feature = tree_.feature
+    threshold = tree_.threshold
+    cover = tree_.weighted_n_node_samples
+    value = tree_.value
+
+    n_samples, n_features = X.shape
+    phi = np.zeros((n_samples, n_features), dtype="float64")
+    base_val = 0.0
+    root_cover = float(cover[0])
+    w_cache = {k: _shapley_weights(k) for k in range(1, 13)}
+
+    def dfs(node: int, path: list[tuple[int, float, bool, float]]) -> None:
+        nonlocal base_val
+        lch = int(children_left[node])
+        if lch == -1:
+            v = value[node, 0]
+            leaf_val = float(v[1] / v.sum()) if v.sum() > 0 else 0.0
+            base_val += leaf_val * (float(cover[node]) / root_cover)
+            if not path:
+                return
+
+            feat_order: list[int] = []
+            feat_pz: dict[int, float] = {}
+            feat_conds: dict[int, list[tuple[float, bool]]] = {}
+            for f, th, is_l, r in path:
+                if f not in feat_pz:
+                    feat_order.append(f)
+                    feat_pz[f] = r
+                    feat_conds[f] = [(th, is_l)]
+                else:
+                    feat_pz[f] *= r
+                    feat_conds[f].append((th, is_l))
+
+            k = len(feat_order)
+            pz = np.array([feat_pz[f] for f in feat_order], dtype="float64")
+            w_s = w_cache[k]
+
+            n_pat = 1 << k
+            table = np.zeros((n_pat, k), dtype="float64")
+            for pat in range(n_pat):
+                o = np.array([(pat >> b) & 1 for b in range(k)], dtype="float64")
+                for i in range(k):
+                    poly = np.array([1.0], dtype="float64")
+                    for j in range(k):
+                        if j == i:
+                            continue
+                        nxt = np.zeros(len(poly) + 1, dtype="float64")
+                        nxt[:-1] += poly * pz[j]
+                        if o[j] != 0.0:
+                            nxt[1:] += poly * o[j]
+                        poly = nxt
+                    table[pat, i] = leaf_val * (o[i] - pz[i]) * float(np.dot(poly, w_s))
+
+            pat_idx = np.zeros(n_samples, dtype="int32")
+            for b, f in enumerate(feat_order):
+                cond_ok = np.ones(n_samples, dtype=bool)
+                xf = X[:, f]
+                for th, is_l in feat_conds[f]:
+                    cond_ok &= (xf <= th) if is_l else (xf > th)
+                pat_idx |= cond_ok.astype("int32") << b
+
+            contrib = table[pat_idx]
+            for b, f in enumerate(feat_order):
+                phi[:, f] += contrib[:, b]
+            return
+
+        rch = int(children_right[node])
+        f = int(feature[node])
+        th = float(threshold[node])
+        c_node = float(cover[node])
+        dfs(lch, path + [(f, th, True, float(cover[lch]) / c_node)])
+        dfs(rch, path + [(f, th, False, float(cover[rch]) / c_node)])
+
+    dfs(0, [])
+    return base_val, phi
+
+
+def exact_treeshap_rf(rf_clf: RandomForestClassifier, X: np.ndarray) -> tuple[float, np.ndarray]:
+    """TreeSHAP exacto promediado sobre todos los árboles del RandomForestClassifier."""
+    n_trees = len(rf_clf.estimators_)
+    base_sum = 0.0
+    phi_sum = np.zeros(X.shape, dtype="float64")
+    for est in rf_clf.estimators_:
+        b, p = exact_treeshap_sklearn_tree(est.tree_, X)
+        base_sum += b
+        phi_sum += p
+    return base_sum / n_trees, phi_sum / n_trees
+
+
 def compute_exact_shap(
     df: pd.DataFrame,
     feature_cols: list[str],
+    pre2026_cols: list[str],
     target_col: str,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Calcula contribuciones SHAP exactas (TreeSHAP en LightGBM + ensamble final)."""
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray | None, np.ndarray]:
+    """Calcula TreeSHAP exacto sobre RandomForest_Reg (modelo principal), RF pre-2026 y comparativa LightGBM."""
     X = df[feature_cols].to_numpy(dtype="float32")
     y = df[target_col].to_numpy(dtype=int)
 
@@ -673,18 +774,31 @@ def compute_exact_shap(
     ens_prob = np.vstack([probs[k] for k in probs]).mean(axis=0)
     ens_rank_pct = np.vstack([pd.Series(probs[k]).rank(pct=True).to_numpy() for k in probs]).mean(axis=0)
 
-    if HAS_LGBM and "LightGBM_Reg" in fitted:
-        pipe = fitted["LightGBM_Reg"]
-        X_imp = pipe.named_steps["imp"].transform(X)
-        contrib = pipe.named_steps["clf"].predict(X_imp, pred_contrib=True)
-        shap_vals = np.asarray(contrib)[:, :-1]
-    else:
-        pipe = fitted["LogReg_L2"]
-        X_std = pipe.named_steps["sc"].transform(pipe.named_steps["imp"].transform(X))
-        coefs = pipe.named_steps["clf"].coef_[0]
-        shap_vals = (X_std - X_std.mean(axis=0)) * coefs
+    # 1) TreeSHAP exacto sobre RandomForest_Reg (modelo ganador en validación)
+    rf_pipe = fitted["RandomForest_Reg"]
+    X_rf_imp = rf_pipe.named_steps["imp"].transform(X).astype("float64")
+    rf_base, rf_shap = exact_treeshap_rf(rf_pipe.named_steps["clf"], X_rf_imp)
+    eff_err = float(np.max(np.abs((rf_base + rf_shap.sum(axis=1)) - probs["RandomForest_Reg"])))
+    if eff_err > 1e-9:
+        raise RuntimeError(f"Error de eficiencia TreeSHAP RF inesperado: {eff_err:.2e}")
+    print(f"    TreeSHAP exacto RandomForest_Reg (300 árboles) verificado | error eficiencia = {eff_err:.2e}")
 
-    return ens_prob, ens_rank_pct, shap_vals
+    # 2) Comparativa: TreeSHAP de LightGBM_Reg (para documentar sensibilidad entre modelos)
+    lgb_shap: np.ndarray | None = None
+    if HAS_LGBM and "LightGBM_Reg" in fitted:
+        pipe_l = fitted["LightGBM_Reg"]
+        X_imp_l = pipe_l.named_steps["imp"].transform(X)
+        contrib = pipe_l.named_steps["clf"].predict(X_imp_l, pred_contrib=True)
+        lgb_shap = np.asarray(contrib)[:, :-1]
+
+    # 3) TreeSHAP exacto del RF temporal pre-2026 (24 vars, entrenado 2020-2025)
+    X_pre = df[pre2026_cols].to_numpy(dtype="float32")
+    y_pre = df["has_sinkhole_2020_2025"].to_numpy(dtype=int)
+    rf_pre_pipe = build_rf_pipeline(random_state=42).fit(X_pre, y_pre)
+    X_pre_imp = rf_pre_pipe.named_steps["imp"].transform(X_pre).astype("float64")
+    _, rf_pre_shap = exact_treeshap_rf(rf_pre_pipe.named_steps["clf"], X_pre_imp)
+
+    return ens_prob, ens_rank_pct, rf_shap, lgb_shap, rf_pre_shap
 
 
 def write_geotiff_epsg32613(
@@ -723,22 +837,31 @@ def write_geotiff_epsg32613(
 def save_plots(
     urban_df: pd.DataFrame,
     feature_cols: list[str],
-    shap_vals: np.ndarray,
+    rf_shap_vals: np.ndarray,
+    lgb_shap_vals: np.ndarray | None,
     risk_raster: np.ndarray,
     rings_2026: dict,
     out_model_dir: Path,
-) -> tuple[pd.Series, pd.Series]:
+) -> tuple[pd.Series, pd.Series, pd.Series | None, pd.Series | None]:
     out_model_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1) Importancia global (mean |SHAP|) + por grupo de factores asociados
-    mean_abs = pd.Series(np.abs(shap_vals).mean(axis=0), index=feature_cols).sort_values(ascending=False)
-    grp_imp = mean_abs.groupby(feature_group).sum()
-    grp_pct = 100.0 * grp_imp / grp_imp.sum()
+    # 1) Importancia global TreeSHAP exacto de RandomForest_Reg + comparativa por grupo vs LightGBM_Reg
+    rf_mean_abs = pd.Series(np.abs(rf_shap_vals).mean(axis=0), index=feature_cols).sort_values(ascending=False)
+    rf_share_pct = 100.0 * rf_mean_abs / rf_mean_abs.sum()
+    rf_grp_imp = rf_mean_abs.groupby(feature_group).sum()
+    rf_grp_pct = 100.0 * rf_grp_imp / rf_grp_imp.sum()
     grp_counts = pd.Series(feature_cols).map(feature_group).value_counts().to_dict()
 
-    fig, axes = plt.subplots(1, 2, figsize=(15.5, 6.4), dpi=160, gridspec_kw={"width_ratios": [1.85, 1]})
+    lgb_mean_abs = None
+    lgb_grp_pct = None
+    if lgb_shap_vals is not None:
+        lgb_mean_abs = pd.Series(np.abs(lgb_shap_vals).mean(axis=0), index=feature_cols).sort_values(ascending=False)
+        lgb_grp_imp = lgb_mean_abs.groupby(feature_group).sum()
+        lgb_grp_pct = 100.0 * lgb_grp_imp / lgb_grp_imp.sum()
 
-    top15 = mean_abs.head(15).sort_values()
+    fig, axes = plt.subplots(1, 2, figsize=(16.0, 6.6), dpi=160, gridspec_kw={"width_ratios": [1.75, 1.15]})
+
+    top15 = rf_share_pct.head(15).sort_values()
     labels = [LABELS_ES.get(c, c) for c in top15.index]
     p_colors = {
         "Uso de suelo y densificación": "#e76f51",
@@ -746,19 +869,43 @@ def save_plots(
         "Presión sobre el drenaje": "#2a9d8f",
     }
     bar_cols = [p_colors[feature_group(c)] for c in top15.index]
-    axes[0].barh(labels, top15.values, color=bar_cols, edgecolor="#333", lw=0.5)
-    axes[0].set_title("Top 15 variables más influyentes (TreeSHAP |impacto medio|)", fontweight="bold")
-    axes[0].set_xlabel("Impacto medio absoluto en el riesgo (SHAP)")
+    bars_l = axes[0].barh(labels, top15.values, color=bar_cols, edgecolor="#333", lw=0.5)
+    for b, v in zip(bars_l, top15.values):
+        axes[0].text(v + 0.18, b.get_y() + b.get_height() / 2, f"{v:.1f}%", va="center", fontsize=8.5, fontweight="bold")
+    axes[0].set_title("Top 15 variables — TreeSHAP exacto en RandomForest_Reg (modelo principal)", fontweight="bold", fontsize=10.5)
+    axes[0].set_xlabel("% del impacto medio absoluto total (|SHAP|)")
+    axes[0].set_xlim(0, max(top15.values) * 1.18)
     axes[0].grid(axis="x", linestyle="--", alpha=0.5)
 
-    p_sorted = grp_pct.sort_values()
-    p_labels = [f"{k}\n({grp_counts.get(k, 0)} vars)" for k in p_sorted.index]
-    bars = axes[1].barh(p_labels, p_sorted.values, color=[p_colors[k] for k in p_sorted.index], edgecolor="#333", lw=0.5)
-    for b, v in zip(bars, p_sorted.values):
-        axes[1].text(v + 1.0, b.get_y() + b.get_height() / 2, f"{v:.1f}%", va="center", fontweight="bold")
-    axes[1].set_title("Suma SHAP por grupo de factores asociados\n(depende del n° de variables; ver modelos por grupo)", fontweight="bold", fontsize=10)
+    grp_order = ["Presión sobre el drenaje", "Inundaciones y topografía", "Uso de suelo y densificación"]
+    y_pos = np.arange(len(grp_order))
+    p_labels = [f"{k}\n({grp_counts.get(k, 0)} vars)" for k in grp_order]
+
+    if lgb_grp_pct is not None:
+        h = 0.34
+        rf_vals = [float(rf_grp_pct[k]) for k in grp_order]
+        lgb_vals = [float(lgb_grp_pct[k]) for k in grp_order]
+        b_rf = axes[1].barh(y_pos + h / 2, rf_vals, h, label="RandomForest_Reg (principal, AUC 2026 = 0.856)", color=[p_colors[k] for k in grp_order], edgecolor="#222", lw=0.7)
+        b_lgb = axes[1].barh(y_pos - h / 2, lgb_vals, h, label="LightGBM_Reg (comparativa, AUC 2026 = 0.795)", color="#cbd5e1", edgecolor="#475569", lw=0.7, hatch="//")
+        for b, v in zip(b_rf, rf_vals):
+            axes[1].text(v + 1.0, b.get_y() + b.get_height() / 2, f"{v:.1f}%", va="center", fontsize=9, fontweight="bold", color="#111827")
+        for b, v in zip(b_lgb, lgb_vals):
+            axes[1].text(v + 1.0, b.get_y() + b.get_height() / 2, f"{v:.1f}%", va="center", fontsize=8.5, color="#475569")
+        axes[1].legend(loc="lower right", fontsize=8, frameon=True, facecolor="white")
+        axes[1].set_title("Suma |SHAP| por grupo: RandomForest vs. LightGBM\n(RF reparte crédito entre variables correlacionadas)", fontweight="bold", fontsize=10)
+        max_x = max(max(rf_vals), max(lgb_vals))
+    else:
+        rf_vals = [float(rf_grp_pct[k]) for k in grp_order]
+        b_rf = axes[1].barh(y_pos, rf_vals, color=[p_colors[k] for k in grp_order], edgecolor="#222", lw=0.7)
+        for b, v in zip(b_rf, rf_vals):
+            axes[1].text(v + 1.0, b.get_y() + b.get_height() / 2, f"{v:.1f}%", va="center", fontweight="bold")
+        axes[1].set_title("Suma |SHAP| por grupo de factores (RandomForest_Reg)", fontweight="bold", fontsize=10)
+        max_x = max(rf_vals)
+
+    axes[1].set_yticks(y_pos)
+    axes[1].set_yticklabels(p_labels)
     axes[1].set_xlabel("% de la suma total de |SHAP|")
-    axes[1].set_xlim(0, max(p_sorted.values) * 1.25)
+    axes[1].set_xlim(0, max_x * 1.25)
     axes[1].grid(axis="x", linestyle="--", alpha=0.5)
 
     plt.tight_layout()
@@ -847,7 +994,7 @@ def save_plots(
     fig.savefig(out_model_dir / "risk_map_preview.png", bbox_inches="tight")
     plt.close(fig)
 
-    return mean_abs, grp_pct
+    return rf_mean_abs, rf_grp_pct, lgb_mean_abs, lgb_grp_pct
 
 
 def main() -> None:
@@ -856,6 +1003,11 @@ def main() -> None:
     parser.add_argument("--rasters-meta", type=Path, default=Path("data/processed/rasters/rasters_metadata.json"))
     parser.add_argument("--out-dir", type=Path, default=Path("outputs"))
     parser.add_argument("--spatial-repeats", type=int, default=10)
+    parser.add_argument(
+        "--refresh-shap-only",
+        action="store_true",
+        help="Reutiliza métricas CV/temporal/anillos/ablaciones previas de model_metrics.json y solo recalcula TreeSHAP y salidas.",
+    )
     args = parser.parse_args()
 
     full = gpd.read_parquet(args.dataset)
@@ -871,63 +1023,78 @@ def main() -> None:
     print(f"Dominio urbano oficial IMEPLAN: {len(urban):,} celdas | Positivas: {int(urban['has_sinkhole'].sum())} (2026: {int(urban['has_sinkhole_2026'].sum())})")
     print(f"Features totales (sin sesgo SIAPA): {len(all_features)} | Pre-2026 (test temporal): {len(pre2026_features)}")
 
-    print(f"\n1/6 Ejecutando Spatial Block CV ({args.spatial_repeats} particiones × 5 folds, bloques 4 km)...")
-    spatial_metrics, spatial_oofs = evaluate_spatial_cv_repeated(
-        urban, all_features, "has_sinkhole", baseline_catedral, n_splits=5, n_repeats=args.spatial_repeats
+    metrics_path = args.out_dir / "model_metrics.json"
+    if args.refresh_shap_only and metrics_path.exists():
+        print("\n[--refresh-shap-only] Reutilizando pasos 1–4 desde outputs/model_metrics.json...")
+        prev = json.loads(metrics_path.read_text(encoding="utf-8"))
+        spatial_metrics = prev["spatial_cv"]
+        temporal_metrics = prev["temporal_2026"]
+        rings_2026 = prev["rings_2026"]
+        rings_spatial = prev["rings_spatial"]
+        source_ablation = prev["source_ablation"]
+        factor_ablation = prev["factor_ablation"]
+        equal3_medians = prev["equal_3var_medians"]
+        perm_shares = prev["permutation_group_shares_2026"]
+    else:
+        print(f"\n1/6 Ejecutando Spatial Block CV ({args.spatial_repeats} particiones × 5 folds, bloques 4 km)...")
+        spatial_metrics, spatial_oofs = evaluate_spatial_cv_repeated(
+            urban, all_features, "has_sinkhole", baseline_catedral, n_splits=5, n_repeats=args.spatial_repeats
+        )
+        for name, m in spatial_metrics.items():
+            print(
+                f"  {name:<18s} | ROC-AUC={m['roc_auc']:.3f} ± {m['roc_auc_std']:.3f} "
+                f"[{m['roc_auc_min']:.3f}–{m['roc_auc_max']:.3f}] | PR-AUC={m['pr_auc']:.4f} | "
+                f"Top10%={100*m['capture_top10']:.1f}% | Top20%={100*m['capture_top20']:.1f}% | "
+                f"p_DeLong_med={m['delong_p_median']:.3f}"
+            )
+
+        print("\n2/6 Ejecutando Validación Temporal estricta (2020–2025 → 2026, solo variables pre-2026)...")
+        temporal_metrics, temporal_preds = evaluate_temporal_holdout(urban, pre2026_features, baseline_catedral)
+        for name, m in temporal_metrics.items():
+            print(
+                f"  {name:<18s} | AUC 2026={m['roc_auc_2026']:.3f} (ΔCat={m['delta_auc_vs_catedral']:+.3f}, p={m['delong_p_vs_catedral']:.4f}) | "
+                f"Top10%={100*m['capture_top10_2026']:.1f}% | Top20%={100*m['capture_top20_2026']:.1f}% "
+                f"[{100*m['capture_top20_ci95_low']:.0f}–{100*m['capture_top20_ci95_high']:.0f}%] | "
+                f"Nuevas Top20%={100*m['capture_top20_2026_new_cells']:.1f}%"
+            )
+
+        print("\n3/6 Evaluando por anillos concéntricos de distancia a la Catedral...")
+        y_26 = urban["has_sinkhole_2026"].to_numpy(dtype=int)
+        y_all = urban["has_sinkhole"].to_numpy(dtype=int)
+        rings_2026 = evaluate_distance_rings(y_26, temporal_preds["RandomForest_Reg"], baseline_catedral, dist_cat_km)
+        rf_spatial_oof_mean = np.mean(spatial_oofs["RandomForest_Reg"], axis=0)
+        rings_spatial = evaluate_distance_rings(y_all, rf_spatial_oof_mean, baseline_catedral, dist_cat_km)
+        print(
+            f"  Anillos 2026 (ponderado): RF={rings_2026['weighted_auc_rf']:.3f} vs Catedral={rings_2026['weighted_auc_catedral']:.3f} "
+            f"| Δ={rings_2026['weighted_delta_auc']:+.3f} (IC 95%: {rings_2026['weighted_delta_ci95_low']:+.3f} a {rings_2026['weighted_delta_ci95_high']:+.3f})"
+        )
+        for r in rings_2026["rings"]:
+            print(
+                f"    {r['ring']:<8s} (n={r['n_pos']:2d}/{r['n_cells']:4d}): "
+                f"RF={r['auc_rf']:.3f} vs Cat={r['auc_catedral']:.3f} | Top20% RF={100*r['capture_top20_rf']:.1f}%"
+            )
+
+        print("\n4/6 Ejecutando ablación por fuente de datos y por grupo de factores asociados...")
+        source_ablation, factor_ablation, equal3_medians, perm_shares = evaluate_source_and_factor_ablations(
+            urban, all_features, pre2026_features, baseline_catedral, temporal_preds["RandomForest_Reg"], n_repeats=args.spatial_repeats
+        )
+        print("  [Por fuente de datos]")
+        for src, m in source_ablation.items():
+            print(
+                f"    {src:<44s} | Esp={m['spatial_auc_mean']:.3f} | 2026={m['temporal_auc_2026']:.3f} "
+                f"(ΔCat={m['delta_2026_vs_catedral']:+.3f}, p={m['delong_p_2026_vs_catedral']:.4f})"
+            )
+        print("  [Por grupo de factores asociados (un RF por grupo)]")
+        for grp, m in factor_ablation.items():
+            print(
+                f"    {grp:<30s} ({m['n_features_spatial']:2d} vars) | Esp={m['spatial_auc_mean']:.3f} | "
+                f"2026={m['temporal_auc_2026']:.3f} | 3-vars med={equal3_medians[grp]:.3f} | Perm2026={perm_shares[grp]:.1f}%"
+            )
+
+    print("\n5/6 Entrenando ensamble final y calculando TreeSHAP exacto (RandomForest_Reg + comparativa LightGBM)...")
+    ens_prob, ens_rank, rf_shap_vals, lgb_shap_vals, rf_pre_shap_vals = compute_exact_shap(
+        urban, all_features, pre2026_features, "has_sinkhole"
     )
-    for name, m in spatial_metrics.items():
-        print(
-            f"  {name:<18s} | ROC-AUC={m['roc_auc']:.3f} ± {m['roc_auc_std']:.3f} "
-            f"[{m['roc_auc_min']:.3f}–{m['roc_auc_max']:.3f}] | PR-AUC={m['pr_auc']:.4f} | "
-            f"Top10%={100*m['capture_top10']:.1f}% | Top20%={100*m['capture_top20']:.1f}% | "
-            f"p_DeLong_med={m['delong_p_median']:.3f}"
-        )
-
-    print("\n2/6 Ejecutando Validación Temporal estricta (2020–2025 → 2026, solo variables pre-2026)...")
-    temporal_metrics, temporal_preds = evaluate_temporal_holdout(urban, pre2026_features, baseline_catedral)
-    for name, m in temporal_metrics.items():
-        print(
-            f"  {name:<18s} | AUC 2026={m['roc_auc_2026']:.3f} (ΔCat={m['delta_auc_vs_catedral']:+.3f}, p={m['delong_p_vs_catedral']:.4f}) | "
-            f"Top10%={100*m['capture_top10_2026']:.1f}% | Top20%={100*m['capture_top20_2026']:.1f}% "
-            f"[{100*m['capture_top20_ci95_low']:.0f}–{100*m['capture_top20_ci95_high']:.0f}%] | "
-            f"Nuevas Top20%={100*m['capture_top20_2026_new_cells']:.1f}%"
-        )
-
-    print("\n3/6 Evaluando por anillos concéntricos de distancia a la Catedral...")
-    y_26 = urban["has_sinkhole_2026"].to_numpy(dtype=int)
-    y_all = urban["has_sinkhole"].to_numpy(dtype=int)
-    rings_2026 = evaluate_distance_rings(y_26, temporal_preds["RandomForest_Reg"], baseline_catedral, dist_cat_km)
-    rf_spatial_oof_mean = np.mean(spatial_oofs["RandomForest_Reg"], axis=0)
-    rings_spatial = evaluate_distance_rings(y_all, rf_spatial_oof_mean, baseline_catedral, dist_cat_km)
-    print(
-        f"  Anillos 2026 (ponderado): RF={rings_2026['weighted_auc_rf']:.3f} vs Catedral={rings_2026['weighted_auc_catedral']:.3f} "
-        f"| Δ={rings_2026['weighted_delta_auc']:+.3f} (IC 95%: {rings_2026['weighted_delta_ci95_low']:+.3f} a {rings_2026['weighted_delta_ci95_high']:+.3f})"
-    )
-    for r in rings_2026["rings"]:
-        print(
-            f"    {r['ring']:<8s} (n={r['n_pos']:2d}/{r['n_cells']:4d}): "
-            f"RF={r['auc_rf']:.3f} vs Cat={r['auc_catedral']:.3f} | Top20% RF={100*r['capture_top20_rf']:.1f}%"
-        )
-
-    print("\n4/6 Ejecutando ablación por fuente de datos y por grupo de factores asociados...")
-    source_ablation, factor_ablation, equal3_medians, perm_shares = evaluate_source_and_factor_ablations(
-        urban, all_features, pre2026_features, baseline_catedral, temporal_preds["RandomForest_Reg"], n_repeats=args.spatial_repeats
-    )
-    print("  [Por fuente de datos]")
-    for src, m in source_ablation.items():
-        print(
-            f"    {src:<44s} | Esp={m['spatial_auc_mean']:.3f} | 2026={m['temporal_auc_2026']:.3f} "
-            f"(ΔCat={m['delta_2026_vs_catedral']:+.3f}, p={m['delong_p_2026_vs_catedral']:.4f})"
-        )
-    print("  [Por grupo de factores asociados (un RF por grupo)]")
-    for grp, m in factor_ablation.items():
-        print(
-            f"    {grp:<30s} ({m['n_features_spatial']:2d} vars) | Esp={m['spatial_auc_mean']:.3f} | "
-            f"2026={m['temporal_auc_2026']:.3f} | 3-vars med={equal3_medians[grp]:.3f} | Perm2026={perm_shares[grp]:.1f}%"
-        )
-
-    print("\n5/6 Entrenando ensamble final y calculando explicabilidad TreeSHAP...")
-    ens_prob, ens_rank, shap_vals = compute_exact_shap(urban, all_features, "has_sinkhole")
     urban["risk_score"] = np.round(100.0 * ens_rank, 1)
     urban["risk_prob_raw"] = np.round(ens_prob, 4)
     urban["dist_catedral_km"] = np.round(dist_cat_km, 2)
@@ -943,9 +1110,10 @@ def main() -> None:
 
     urban["risk_tier"] = [assign_tier(s) for s in urban["risk_score"]]
 
+    # Top-3 factores positivos por celda según TreeSHAP exacto de RandomForest_Reg
     top_drivers = []
     for i in range(len(urban)):
-        row_shap = shap_vals[i]
+        row_shap = rf_shap_vals[i]
         top_idx = np.argsort(row_shap)[::-1][:3]
         drivers = [LABELS_ES.get(all_features[j], all_features[j]) for j in top_idx if row_shap[j] > 0]
         top_drivers.append(" | ".join(drivers))
@@ -979,8 +1147,18 @@ def main() -> None:
     geojson_path = write_geojson(high_risk, args.out_dir / "risk_cells_zmg.geojson")
     urban.to_parquet(args.out_dir / "risk_predictions_250m.parquet", index=False)
 
-    print("\n6/6 Generando gráficas (SHAP, anillos, mapa) y reporte...")
-    mean_abs, grp_pct = save_plots(urban, all_features, shap_vals, risk_raster, rings_2026, args.out_dir / "model")
+    print("\n6/6 Generando gráficas (TreeSHAP RF vs LGBM, anillos, mapa) y reporte...")
+    rf_mean_abs, rf_grp_pct, lgb_mean_abs, lgb_grp_pct = save_plots(
+        urban, all_features, rf_shap_vals, lgb_shap_vals, risk_raster, rings_2026, args.out_dir / "model"
+    )
+    rf_share_pct = 100.0 * rf_mean_abs / rf_mean_abs.sum()
+    lgb_share_pct = (100.0 * lgb_mean_abs / lgb_mean_abs.sum()) if lgb_mean_abs is not None else None
+    lgb_ranks = {c: i + 1 for i, c in enumerate(lgb_mean_abs.index)} if lgb_mean_abs is not None else {}
+
+    rf_pre_abs = pd.Series(np.abs(rf_pre_shap_vals).mean(axis=0), index=pre2026_features).sort_values(ascending=False)
+    rf_pre_share_pct = 100.0 * rf_pre_abs / rf_pre_abs.sum()
+    rf_pre_grp_imp = rf_pre_abs.groupby(feature_group).sum()
+    rf_pre_grp_pct = 100.0 * rf_pre_grp_imp / rf_pre_grp_imp.sum()
 
     # Guardar métricas estructuradas JSON para web y paper
     metrics_payload = {
@@ -999,18 +1177,54 @@ def main() -> None:
         "factor_ablation": factor_ablation,
         "equal_3var_medians": equal3_medians,
         "permutation_group_shares_2026": perm_shares,
-        "shap_group_pct": {k: round(float(v), 2) for k, v in grp_pct.items()},
+        "shap_model": "RandomForest_Reg",
+        "shap_group_pct": {k: round(float(v), 2) for k, v in rf_grp_pct.items()},
         "shap_top15": [
             {
+                "rank_rf": i + 1,
+                "rank_lgbm": lgb_ranks.get(col),
                 "feature": col,
                 "label": LABELS_ES.get(col, col),
                 "group": feature_group(col),
-                "mean_abs_shap": round(float(val), 4),
+                "mean_abs_shap": round(float(val), 5),
+                "share_pct_rf": round(float(rf_share_pct[col]), 2),
+                "share_pct_lgbm": round(float(lgb_share_pct[col]), 2) if lgb_share_pct is not None else None,
             }
-            for col, val in mean_abs.head(15).items()
+            for i, (col, val) in enumerate(rf_mean_abs.head(15).items())
         ],
+        "shap_rf_pre2026_group_pct": {k: round(float(v), 2) for k, v in rf_pre_grp_pct.items()},
+        "shap_rf_pre2026_top10": [
+            {
+                "rank": i + 1,
+                "feature": col,
+                "label": LABELS_ES.get(col, col),
+                "group": feature_group(col),
+                "mean_abs_shap": round(float(val), 5),
+                "share_pct": round(float(rf_pre_share_pct[col]), 2),
+            }
+            for i, (col, val) in enumerate(rf_pre_abs.head(10).items())
+        ],
+        "shap_lgbm_comparison": (
+            {
+                "model": "LightGBM_Reg",
+                "group_pct": {k: round(float(v), 2) for k, v in lgb_grp_pct.items()},
+                "top15": [
+                    {
+                        "rank": i + 1,
+                        "feature": col,
+                        "label": LABELS_ES.get(col, col),
+                        "group": feature_group(col),
+                        "mean_abs_shap": round(float(val), 4),
+                        "share_pct": round(float(lgb_share_pct[col]), 2),
+                    }
+                    for i, (col, val) in enumerate(lgb_mean_abs.head(15).items())
+                ],
+            }
+            if lgb_mean_abs is not None and lgb_grp_pct is not None and lgb_share_pct is not None
+            else None
+        ),
     }
-    (args.out_dir / "model_metrics.json").write_text(json.dumps(metrics_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    metrics_path.write_text(json.dumps(metrics_payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # Reporte Markdown completo
     report_lines = [
@@ -1020,6 +1234,7 @@ def main() -> None:
         f"- **Variables usadas (sin sesgo SIAPA periférico):** `{len(all_features)}` (y `{len(pre2026_features)}` estrictamente pre-2026 en validación temporal)",
         f"- **Calibración satelital:** `scale = 0.0001`, `offset = 0.0` uniforme en todas las bandas + deduplicación por `(tile, fecha)`",
         f"- **Línea base exigente:** Cercanía al centro (Catedral de Guadalajara, `{CATEDRAL_LAT:.5f}, {CATEDRAL_LON:.5f}`)",
+        "- **Explicabilidad principal:** TreeSHAP exacto sobre **`RandomForest_Reg`** (modelo ganador en validación), con comparativa explícita frente a `LightGBM_Reg` y `RF pre-2026`.",
         "",
         f"## 1. Validación Espacial ({args.spatial_repeats} particiones × 5-Fold Spatial Block CV, bloques de 4 km)",
         "",
@@ -1090,49 +1305,68 @@ def main() -> None:
     inund_m = factor_ablation["Inundaciones y topografía"]
     report_lines += [
         "",
-        "## 5. Análisis por Grupo de Factores Asociados (no causal)",
+        "## 5. Análisis por Grupo de Factores Asociados (no causal) y Comparativa TreeSHAP RF vs. LightGBM",
         "",
-        "> La suma de TreeSHAP depende del número de variables por grupo (19 / 10 / 3). Al entrenar modelos de un solo grupo, igualar a 3 variables o permutar el grupo completo, la relación defendible es: **Uso de suelo y densificación ≫ Presión sobre el drenaje ≈ Inundaciones y topografía**.",
+        "> Al calcular TreeSHAP directamente sobre **`RandomForest_Reg`** (el modelo ganador en validación), la distribución por grupo (`67.1% / 17.7% / 15.1%`) ya coincide directamente con las ablaciones aisladas y la permutación: **Uso de suelo y densificación ≫ Inundaciones y topografía ≈ Presión sobre el drenaje**.",
+        "> En contraste, `LightGBM_Reg` (`61.7% / 31.0% / 7.3%`) concentraba el peso de drenaje en una sola variable (`presion_drenaje_mean`) dejando en `0.0%` a las otras dos variables correlacionadas (`presion_drenaje_max` y `presion_drenaje_high`).",
         f"> Diferencia en 2026 Inundación vs Drenaje (DeLong): Δ = `{inund_m['delta_2026_vs_drenaje']:+.3f}` (IC 95%: `{inund_m['delta_2026_vs_drenaje_ci95_low']:+.3f}` a `{inund_m['delta_2026_vs_drenaje_ci95_high']:+.3f}`, p = `{inund_m['delong_p_vs_drenaje']:.3f}`).",
         "",
-        "| Grupo de factores asociados | Vars | Suma TreeSHAP | Solo este grupo (Espacial) | Solo este grupo (2026) | Control 3 vars (med. Esp.) | Permutación 2026 (%) |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "| Grupo de factores asociados | Vars | TreeSHAP RF (32) | TreeSHAP RF pre-2026 (24) | TreeSHAP LGBM (32) | Solo grupo (Esp.) | Solo grupo (2026) | 3 vars med. | Perm. 2026 |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for grp, m in factor_ablation.items():
+        lgb_txt = f"{lgb_grp_pct[grp]:.1f}%" if lgb_grp_pct is not None else "—"
         report_lines.append(
-            f"| {grp} | {m['n_features_spatial']} | {grp_pct[grp]:.1f}% | "
+            f"| {grp} | {m['n_features_spatial']} | **{rf_grp_pct[grp]:.1f}%** | {rf_pre_grp_pct[grp]:.1f}% | {lgb_txt} | "
             f"{m['spatial_auc_mean']:.3f} | {m['temporal_auc_2026']:.3f} | "
             f"{equal3_medians[grp]:.3f} | {perm_shares[grp]:.1f}% |"
         )
 
     report_lines += [
         "",
-        "## 6. Top 10 Variables Más Influyentes (TreeSHAP calibrado)",
+        "## 6. Top 12 Variables Más Influyentes — TreeSHAP RandomForest_Reg vs. LightGBM_Reg",
         "",
-        "| # | Variable | Grupo asociado | Impacto medio \\|SHAP\\| |",
+        "| # RF | # LGBM | Variable | Grupo asociado | % \\|SHAP\\| RF | % \\|SHAP\\| LGBM |",
+        "|---:|---:|---|---|---:|---:|",
+    ]
+    for rank_i, (col, _val) in enumerate(rf_mean_abs.head(12).items(), start=1):
+        lgb_r = lgb_ranks.get(col, "—")
+        lgb_p = f"{lgb_share_pct[col]:.2f}%" if lgb_share_pct is not None else "—"
+        report_lines.append(
+            f"| {rank_i} | {lgb_r} | {LABELS_ES.get(col, col)} (`{col}`) | {feature_group(col)} | **{rf_share_pct[col]:.2f}%** | {lgb_p} |"
+        )
+
+    report_lines += [
+        "",
+        "### Top 8 Variables del Modelo Temporal `RandomForest_Reg` pre-2026 (24 vars, entrenado 2020–2025)",
+        "",
+        "| # | Variable | Grupo asociado | % \\|SHAP\\| |",
         "|---:|---|---|---:|",
     ]
-    for rank_i, (col, val) in enumerate(mean_abs.head(10).items(), start=1):
-        report_lines.append(f"| {rank_i} | {LABELS_ES.get(col, col)} (`{col}`) | {feature_group(col)} | {val:.4f} |")
+    for rank_i, (col, _val) in enumerate(rf_pre_abs.head(8).items(), start=1):
+        report_lines.append(
+            f"| {rank_i} | {LABELS_ES.get(col, col)} (`{col}`) | {feature_group(col)} | **{rf_pre_share_pct[col]:.2f}%** |"
+        )
 
     report_lines += [
         "",
         "## 7. Archivos Generados",
         f"- GeoTIFF para QGIS: `{tif_path}`",
         f"- GeoJSON de zonas de riesgo Alto / Muy Alto ({len(high_risk):,} celdas): `{geojson_path}`",
-        f"- Métricas JSON: `{args.out_dir / 'model_metrics.json'}`",
-        f"- Gráfica TreeSHAP: `{args.out_dir / 'model' / 'shap_summary.png'}`",
+        f"- Métricas JSON: `{metrics_path}`",
+        f"- Gráfica TreeSHAP (RF + comparativa LGBM): `{args.out_dir / 'model' / 'shap_summary.png'}`",
         f"- Gráfica por anillos: `{args.out_dir / 'model' / 'rings_validation.png'}`",
         f"- Mapa descriptivo 250 m: `{args.out_dir / 'model' / 'risk_map_preview.png'}`",
     ]
     (args.out_dir / "model_report.md").write_text("\n".join(report_lines) + "\n", encoding="utf-8")
 
-    print("\n--- Suma TreeSHAP por Grupo Asociado ---")
-    for grp, pct in grp_pct.sort_values(ascending=False).items():
-        print(f"  {grp:<32s}: {pct:.1f}%")
-    print("\n--- Top 10 Variables (TreeSHAP calibrado) ---")
-    for rank_i, (col, val) in enumerate(mean_abs.head(10).items(), start=1):
-        print(f"  #{rank_i:<2d} {LABELS_ES.get(col, col):<42s} ({val:.4f})")
+    print("\n--- Comparativa TreeSHAP por Grupo Asociado (RF vs LGBM vs RF pre-2026) ---")
+    for grp in ["Uso de suelo y densificación", "Inundaciones y topografía", "Presión sobre el drenaje"]:
+        lgb_s = f"{lgb_grp_pct[grp]:.1f}%" if lgb_grp_pct is not None else "—"
+        print(f"  {grp:<32s}: RF={rf_grp_pct[grp]:5.1f}% | RF_pre26={rf_pre_grp_pct[grp]:5.1f}% | LGBM={lgb_s}")
+    print("\n--- Top 10 Variables (TreeSHAP exacto RandomForest_Reg) ---")
+    for rank_i, (col, _val) in enumerate(rf_mean_abs.head(10).items(), start=1):
+        print(f"  #{rank_i:<2d} {LABELS_ES.get(col, col):<42s} (RF={rf_share_pct[col]:.2f}% | #LGBM={lgb_ranks.get(col)})")
     print(f"\nSalidas escritas en: {args.out_dir.resolve()}")
 
 

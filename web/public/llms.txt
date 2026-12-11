@@ -1,0 +1,48 @@
+# SocavonesGDL
+
+> Mapa predictivo e interactivo de riesgo de socavones en el Área Metropolitana de Guadalajara (AMG), México (2020–2026), combinando imágenes satelitales Sentinel-2 calibradas, relieve Copernicus DEM y 8 capas oficiales de IMEPLAN sobre una malla urbana de 250 m × 250 m.
+
+- **Sitio en vivo:** https://socavones-gdl.carlos-muniz.workers.dev
+- **Repositorio principal:** https://github.com/CarlosMuLa/SocavonesGDL
+- **App de reportes ciudadanos:** https://github.com/CarlosMuLa/ZocavonesApp
+
+## Datos estructurados descargables (machine-readable)
+
+- [Métricas completas del modelo (JSON)](https://socavones-gdl.carlos-muniz.workers.dev/data/model_metrics.json): validación espacial (10 particiones), validación temporal 2026, línea base Catedral, prueba de DeLong, evaluación por anillos de distancia, ablaciones por fuente y por grupo de factores, y Top 15 TreeSHAP.
+- [Celdas urbanas de Riesgo Alto y Muy Alto (GeoJSON, WGS84)](https://socavones-gdl.carlos-muniz.workers.dev/data/risk_cells.geojson): 1,903 celdas de 250 m con `risk_score`, `risk_tier`, `top_drivers`, `ndvi_2026_mean`, `presion_drenaje_max`, `riesgo_inundacion_max` y `cus_intensidad_max`.
+- [Catálogo de socavones validados 2020–2026 (GeoJSON, WGS84)](https://socavones-gdl.carlos-muniz.workers.dev/data/sinkholes.geojson): 129 eventos mapeados con fecha, municipio, colonia, causa normalizada y tamaño.
+- [Metadatos de capas ráster del visor (JSON)](https://socavones-gdl.carlos-muniz.workers.dev/layers/layers_meta.json): bounds WGS84 y lista de los 8 overlays PNG en `EPSG:3857`.
+
+## Resumen metodológico (versión calibrada)
+
+- **Dominio urbano oficial:** `13,083` celdas de 250 m × 250 m definidas únicamente por capas oficiales de IMEPLAN (100% pre-2026, sin fuga temporal), agrupadas en `81` bloques espaciales de 4 km × 4 km.
+- **Eventos:** `129` socavones validados (`115` celdas positivas totales: `66` en 2020–2025 y `53` en 2026; `84.5%` ocurrieron en temporada de lluvias jun–oct).
+- **Variables:** `32` variables (excluyendo la red de drenaje municipal periférica para evitar sesgo fuera de zona SIAPA) y `24` variables estrictamente pre-2026 en la validación temporal.
+- **Calibración satelital:** Sentinel-2 L2A (Earth Search) con `scale = 0.0001`, `offset = 0.0` uniforme en todas las bandas y deduplicación a una escena por `(tile, fecha)`.
+
+## Resultados clave
+
+- **Validación espacial (10 particiones × 5 folds, bloques de 4 km):**
+  - `Baseline_Catedral` (cercanía al centro): ROC-AUC `0.792`, PR-AUC `0.0382`, Top-10% `42.6%`, Top-20% `56.5%`.
+  - `RandomForest_Reg`: ROC-AUC `0.801 ± 0.005`, PR-AUC `0.0280`, Top-10% `37.2%`, Top-20% `59.7%` (empate estadístico con Catedral en bloques globales, mediana DeLong *p* = `0.536`).
+  - `LogReg_L2`: ROC-AUC `0.801 ± 0.004`, Top-20% `61.7%`.
+  - `Ensemble_Rank`: ROC-AUC `0.799 ± 0.006`, Top-20% `57.5%`.
+- **Validación temporal estricta (entrenado 2020–2025 → predice 2026, solo variables pre-2026):**
+  - `Baseline_Catedral`: ROC-AUC `0.823`, Top-10% `47.2%`, Top-20% `62.3%` (33/53), celdas nuevas `63.3%`.
+  - `RandomForest_Reg`: ROC-AUC **`0.856`** (`Δ = +0.033`, DeLong *p* = `0.0525`), Top-10% **`52.8%`** (28/53), Top-20% **`73.6%`** (39/53, IC 95%: `62–85%`), celdas nuevas Top-20% **`71.4%`**.
+- **Evaluación por anillos de distancia a la Catedral (2026, controlando centralidad):**
+  - Media ponderada intra-anillo: RF **`0.700`** vs Catedral **`0.580`** (`Δ = +0.119`, IC 95% bootstrap: `+0.026` a `+0.211`).
+  - En `3–6 km`: RF `0.727` vs Catedral `0.574` (Top-20% `37.5%` vs `25.0%`).
+  - En `6–10 km`: RF `0.686` vs Catedral `0.510` (Top-20% `40.0%` vs `20.0%`).
+  - En `0–3 km` (Centro Histórico): RF `0.577` vs Catedral `0.484` (Top-20% `30.8%`), evidenciando la falta de datos de antigüedad de tuberías SIAPA.
+- **Sinergia de fuentes (RF en 2026):** Satélite solo (`0.774`), DEM solo (`0.723`), IMEPLAN solo (`0.835`, *p* = `0.521`), **las 3 combinadas (`0.856`)**.
+- **Grupos de factores asociados (no causal) y comparativa TreeSHAP:**
+  - Relación robusta: `Uso de suelo y densificación ≫ Inundaciones y topografía ≈ Presión sobre el drenaje` (permutación 2026: `83.8%` vs `7.8%` vs `8.4%`; DeLong Inundación vs Drenaje *p* = `0.506`).
+  - **TreeSHAP exacto en `RandomForest_Reg` (modelo principal, AUC 2026 = `0.856`):** `67.1%` Uso de suelo / `17.7%` Inundaciones y topografía / `15.1%` Presión sobre el drenaje (y en RF temporal pre-2026 de 24 vars: `63.6% / 20.1% / 16.2%`). Top 5 variables RF (32 vars): `#1` NDVI 2026 (`9.4%`), `#2` NDVI 2020 (`9.2%`), `#3` Intensidad CUS máx (`8.3%`), `#4` NDBI 2026 (`7.9%`), `#5` Presión drenaje AMG media (`6.3%`).
+  - **Comparativa `LightGBM_Reg` (AUC 2026 = `0.795`):** `61.7% / 31.0% / 7.3%`. La diferencia ocurre porque LightGBM concentra el peso de drenaje en una sola variable (`presion_drenaje_mean`) dejando en `0.0%` a `presion_drenaje_max` y `presion_drenaje_high` (y sube `slope_deg_mean` al `#3`), mientras que `RandomForest_Reg` reparte crédito entre variables correlacionadas y concuerda con el empate real entre inundaciones y drenaje.
+
+## Limitaciones honestas
+
+- El modelo mide **asociación estadística** para priorizar inspección preventiva, no causalidad directa.
+- El mapa interactivo muestra el índice descriptivo ajustado con los 129 eventos (*in-sample*); el desempeño predictivo real corresponde a la validación fuera de muestra.
+- En pruebas de sensibilidad: (a) sustituyendo Copernicus GLO-30 por **FABDEM** (sin edificios), los pesos por grupo casi no cambian pero la pendiente baja al `#11` y `TPI p10` sube al `#2`; (b) controlando por longitud de calles de **OpenStreetMap**, uso de suelo sigue en `#1` (~49%).

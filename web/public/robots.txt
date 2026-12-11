@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://socavones-gdl.carlos-muniz.workers.dev/sitemap.xml

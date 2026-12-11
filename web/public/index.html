@@ -5,6 +5,47 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SocavonesGDL — Mapa Predictivo de Riesgo en el AMG</title>
   <meta name="description" content="Modelo predictivo e interactivo de riesgo de socavones en el Área Metropolitana de Guadalajara combinando imágenes satelitales Sentinel-2, relieve Copernicus DEM, capas oficiales de IMEPLAN y registros históricos (2020–2026)." />
+  <link rel="alternate" type="text/markdown" href="./llms.txt" title="Resumen estructurado para agentes IA (llms.txt)" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    "name": "SocavonesGDL — Mapa Predictivo de Riesgo de Socavones en el AMG (2020–2026)",
+    "description": "Modelo predictivo y conjunto de datos geoespaciales de riesgo relativo de socavones en 13,083 celdas urbanas de 250 m × 250 m del Área Metropolitana de Guadalajara, combinando Sentinel-2 L2A calibrado, Copernicus DEM y 8 capas oficiales de IMEPLAN.",
+    "url": "https://socavones-gdl.carlos-muniz.workers.dev/",
+    "inLanguage": "es",
+    "temporalCoverage": "2020/2026",
+    "spatialCoverage": {
+      "@type": "Place",
+      "name": "Área Metropolitana de Guadalajara, Jalisco, México",
+      "geo": {
+        "@type": "GeoShape",
+        "box": "20.48 -103.52 20.82 -103.20"
+      }
+    },
+    "keywords": ["socavones", "Guadalajara", "AMG", "Sentinel-2", "IMEPLAN", "riesgo urbano", "aprendizaje automático", "percepción remota"],
+    "distribution": [
+      {
+        "@type": "DataDownload",
+        "encodingFormat": "application/json",
+        "name": "Métricas completas del modelo (JSON)",
+        "contentUrl": "https://socavones-gdl.carlos-muniz.workers.dev/data/model_metrics.json"
+      },
+      {
+        "@type": "DataDownload",
+        "encodingFormat": "application/geo+json",
+        "name": "Celdas urbanas de Riesgo Alto y Muy Alto (GeoJSON)",
+        "contentUrl": "https://socavones-gdl.carlos-muniz.workers.dev/data/risk_cells.geojson"
+      },
+      {
+        "@type": "DataDownload",
+        "encodingFormat": "application/geo+json",
+        "name": "Catálogo de 129 socavones validados 2020–2026 (GeoJSON)",
+        "contentUrl": "https://socavones-gdl.carlos-muniz.workers.dev/data/sinkholes.geojson"
+      }
+    ]
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -254,58 +295,63 @@
       <div class="container">
         <div class="section-head">
           <h2>Los 3 grupos de factores asociados — y qué aporta cada uno</h2>
-          <p>Medimos <strong>asociación estadística</strong> (no causalidad) sobre las 13,083 celdas urbanas oficiales. Como la suma de <strong>TreeSHAP</strong> depende del número de variables por grupo (19 / 10 / 3), la complementamos con modelos aislados de un solo grupo, control igualado a 3 variables y permutación: el patrón defendible es <strong>Uso de suelo y densificación ≫ Presión sobre el drenaje ≈ Inundaciones y topografía</strong>.</p>
+          <p>Medimos <strong>asociación estadística</strong> (no causalidad) sobre las 13,083 celdas urbanas oficiales usando <strong>TreeSHAP exacto sobre <code>RandomForest_Reg</code></strong> (el modelo ganador en validación), respaldado por modelos aislados de un solo grupo, control igualado a 3 variables y permutación: el patrón robusto es <strong>Uso de suelo y densificación ≫ Inundaciones y topografía ≈ Presión sobre el drenaje</strong>.</p>
         </div>
 
         <div class="pillars-grid">
           <article class="pillar-card">
             <div class="pillar-top">
               <span class="pillar-tag tag-uso">Grupo 1 · 19 variables</span>
-              <span class="pillar-pct">61.7%</span>
+              <span class="pillar-pct">67.1%</span>
             </div>
             <h3>Uso de suelo, poca vegetación y densificación</h3>
-            <div class="bar-track"><div class="bar-fill fill-uso" style="width: 61.7%"></div></div>
+            <div class="bar-track"><div class="bar-fill fill-uso" style="width: 67.1%"></div></div>
             <p>
-              <strong>Lidera en todas las pruebas</strong> (AUC solo: <code>0.798</code> espacial / <code>0.835</code> en 2026; permutación: <strong>83.8%</strong>). Los socavones se concentran sobre todo en <strong>ciudad densa, gris y con muy poca vegetación</strong>, más que en sitios que perdieron áreas verdes recientemente.
+              <strong>Lidera en todas las pruebas</strong> (RF pre-2026: <code>63.6%</code>; AUC solo: <code>0.798</code> espacial / <code>0.835</code> en 2026; permutación: <strong>83.8%</strong>). Los socavones se concentran sobre todo en <strong>ciudad densa, gris y con muy poca vegetación</strong>, más que en sitios que perdieron áreas verdes recientemente.
             </p>
             <ul class="source-list">
-              <li><strong>Satélite Sentinel-2 (calibrado):</strong> <em>poca vegetación</em> NDVI 2026 (<em>#1 global en SHAP</em>) y NDVI 2020 (<em>#7</em>), nueva superficie pavimentada ΔNDBI p90 (<em>#8</em>) y cambio ΔNDVI p10 (<em>#10</em>).</li>
-              <li><strong>IMEPLAN:</strong> Incremento al CUS / CUSMAX (<em>#2 global</em>), Densidad de población 2020 (<em>#6</em>), Dinámica poblacional 2010–2020, Licencias de urbanización, RTD y Espacios verdes.</li>
+              <li><strong>Satélite Sentinel-2 (calibrado):</strong> <em>poca vegetación</em> NDVI 2026 (<em>#1</em>, 9.4%) y NDVI 2020 (<em>#2</em>, 9.2%), superficie pavimentada NDBI 2026 (<em>#4</em>, 7.9%) y NDBI 2020 (<em>#6</em>, 5.6%).</li>
+              <li><strong>IMEPLAN:</strong> Incremento al CUS / CUSMAX (<em>#3</em>, 8.3%) y Zona con incremento CUS (<em>#8</em>, 4.5%), Colonia antigua / despoblamiento (<em>#14</em>), Densidad 2020, Licencias, RTD y Espacios verdes.</li>
             </ul>
           </article>
 
           <article class="pillar-card">
             <div class="pillar-top">
               <span class="pillar-tag tag-agua">Grupo 2 · 10 variables</span>
-              <span class="pillar-pct">31.0%</span>
+              <span class="pillar-pct">17.7%</span>
             </div>
             <h3>Inundaciones y topografía del terreno</h3>
-            <div class="bar-track"><div class="bar-fill fill-agua" style="width: 31.0%"></div></div>
+            <div class="bar-track"><div class="bar-fill fill-agua" style="width: 17.7%"></div></div>
             <p>
-              El <strong>84.5% de los socavones</strong> apareció durante las lluvias (jun–oct). Como grupo aislado alcanza AUC <code>0.740</code> espacial / <code>0.756</code> en 2026 (permutación: <strong>7.8%</strong>), empatado estadísticamente con drenaje (<em>p</em> = 0.506).
+              El <strong>84.5% de los socavones</strong> apareció durante las lluvias (jun–oct). En RF suma <code>17.7%</code> (<code>20.1%</code> en pre-2026) y como grupo aislado alcanza AUC <code>0.740</code> espacial / <code>0.756</code> en 2026 (permutación: <strong>7.8%</strong>), empatado estadísticamente con drenaje (<em>p</em> = 0.506).
             </p>
             <ul class="source-list">
-              <li><strong>IMEPLAN:</strong> Mapa oficial de Riesgo de Inundaciones (5 niveles, de <em>Muy bajo</em> a <em>Muy alto</em>).</li>
-              <li><strong>Copernicus GLO-30 DEM:</strong> depresiones locales TPI a 500 m (<em>#4 global</em>), pendiente (<em>#3 con GLO-30; baja al #11 al usar FABDEM sin edificios</em>) y elevación.</li>
-              <li><strong>Sentinel-2 Lluvias 2026:</strong> humedad y agua superficial MNDWI (<em>#9 global</em>).</li>
+              <li><strong>Sentinel-2 Lluvias 2026:</strong> humedad superficial MNDWI media (<em>#10</em>, 3.8%) y extrema p90 (<em>#12</em>, 3.5%).</li>
+              <li><strong>IMEPLAN:</strong> Mapa oficial de Riesgo de Inundaciones (5 niveles; <em>#8</em> en RF temporal pre-2026).</li>
+              <li><strong>Copernicus GLO-30 DEM:</strong> pendiente (<em>fuera del Top 15 en RF 32 vars; #7 en pre-2026 — ver nota FABDEM</em>), depresiones locales TPI a 500 m y elevación.</li>
             </ul>
           </article>
 
           <article class="pillar-card">
             <div class="pillar-top">
               <span class="pillar-tag tag-drenaje">Grupo 3 · 3 variables</span>
-              <span class="pillar-pct">7.3%</span>
+              <span class="pillar-pct">15.1%</span>
             </div>
             <h3>Presión sobre el drenaje</h3>
-            <div class="bar-track"><div class="bar-fill fill-drenaje" style="width: 18%"></div></div>
+            <div class="bar-track"><div class="bar-fill fill-drenaje" style="width: 15.1%"></div></div>
             <p>
-              Casi la mitad de los reportes citan <strong>fugas o colapsos de drenaje</strong>. Aunque solo tiene 3 variables (por eso suma 7.3% en SHAP), <strong>Presión de drenaje AMG es el #5 individual</strong> y como grupo aislado <strong>empata con inundaciones</strong> (AUC <code>0.720</code> espacial / <code>0.776</code> en 2026; con 3 variables cada uno: <code>0.692</code> vs. <code>0.669</code>; permutación: <strong>8.4%</strong>).
+              Casi la mitad de los reportes citan <strong>fugas o colapsos de drenaje</strong>. Con solo 3 variables ya suma <strong>15.1%</strong> en RF (<code>16.2%</code> en pre-2026), prácticamente a la par de inundaciones, y como grupo aislado <strong>empata con inundaciones</strong> (AUC <code>0.720</code> espacial / <code>0.776</code> en 2026; 3 vars: <code>0.692</code> vs. <code>0.669</code>; permutación: <strong>8.4%</strong>).
             </p>
             <ul class="source-list">
-              <li><strong>IMEPLAN:</strong> Presión sobre el funcionamiento del drenaje en el AMG (<em>Baja, Media, Alta</em> — cubre todo el territorio incluyendo la zona SIAPA).</li>
+              <li><strong>IMEPLAN:</strong> sus 3 indicadores entran al Top 10 de RF — Presión drenaje media (<em>#5</em>, 6.3%), máxima (<em>#7</em>, 4.8%) y nivel ALTO (<em>#9</em>, 4.0%), cubriendo todo el AMG incluida la zona SIAPA.</li>
               <li><strong>Control anti-sesgo:</strong> excluimos la red municipal periférica porque no incluye la zona SIAPA de GDL/Zapopan y habría introducido un atajo geográfico falso.</li>
             </ul>
           </article>
+        </div>
+
+        <div class="callout">
+          <strong>Comparativa metodológica — ¿por qué cambia TreeSHAP entre <code>RandomForest_Reg</code> y <code>LightGBM_Reg</code>?</strong>
+          En <code>RandomForest_Reg</code> (modelo ganador, AUC 2026 = <code>0.856</code>) el reparto por grupo es <strong>67.1% / 17.7% / 15.1%</strong> (y en RF pre-2026: <code>63.6% / 20.1% / 16.2%</code>), lo que refleja directamente el empate real entre inundaciones y drenaje y elimina el ruido de pendiente de azoteas del Top 15. En contraste, <code>LightGBM_Reg</code> (AUC 2026 = <code>0.795</code>) daba <strong>61.7% / 31.0% / 7.3%</strong> porque sus árboles secuenciales pequeños concentraban todo el peso de drenaje en una sola variable (<code>presion_drenaje_mean</code>) dejando en <code>0.0%</code> a las otras dos, y subían <code>pendiente</code> al puesto #3. Ambas comparativas se muestran juntas en la pestaña <em>Importancia (TreeSHAP)</em>.
         </div>
       </div>
     </section>
@@ -353,7 +399,7 @@
 
         <div class="tabs" role="tablist">
           <button class="tab active" data-img="./img/rings_validation.png" data-caption="Evaluación por anillos de distancia a la Catedral (2026): al controlar la cercanía al centro, RandomForest supera a la línea base por +0.119 de AUC ponderado (IC 95%: +0.026 a +0.211), destacando entre 3 y 10 km.">Por anillos (vs. Catedral)</button>
-          <button class="tab" data-img="./img/shap_summary.png" data-caption="Top 15 variables más influyentes según TreeSHAP calibrado (domina poca vegetación NDVI 2026) y suma por grupo de factores asociados (depende del n° de variables; ver modelos por grupo).">Importancia (TreeSHAP)</button>
+          <button class="tab" data-img="./img/shap_summary.png" data-caption="TreeSHAP exacto en RandomForest_Reg (izquierda: Top 15 variables lideradas por poca vegetación NDVI, CUS, NDBI y Presión de drenaje) y comparativa por grupo frente a LightGBM_Reg (derecha: RF 67.1 / 17.7 / 15.1% vs. LGBM 61.7 / 31.0 / 7.3%).">Importancia (TreeSHAP RF vs. LGBM)</button>
           <button class="tab" data-img="./img/03_socavones_por_temporada.png" data-caption="Estacionalidad: 84.5% de los socavones (109 de 129) ocurrieron en temporada de lluvias (jun–oct), con pico en julio.">Por temporada</button>
           <button class="tab" data-img="./img/01_socavones_por_anio.png" data-caption="Evolución anual 2020–2026: fuerte incremento registrado en 2024–2026 (55 socavones en 2026).">Por año</button>
           <button class="tab" data-img="./img/04_tipo_y_tamano_socavon.png" data-caption="Tipo y tamaño: fugas/colapsos de drenaje (35.7%) y lluvia/inundación (34.9%) lideran; 44 socavones superaron los 3 metros.">Tipo y tamaño</button>
@@ -530,6 +576,10 @@
         <strong>SocavonesGDL</strong> · Análisis geoespacial y aprendizaje automático sobre el Área Metropolitana de Guadalajara.
       </div>
       <div class="footer-links">
+        <a href="./llms.txt">llms.txt</a>
+        <span>·</span>
+        <a href="./data/model_metrics.json">Métricas JSON</a>
+        <span>·</span>
         <a href="https://github.com/CarlosMuLa/ZocavonesApp" target="_blank" rel="noopener">App de reportes ciudadanos (ZocavonesApp)</a>
         <span>·</span>
         <a href="https://github.com/CarlosMuLa/SocavonesGDL" target="_blank" rel="noopener">Repositorio SocavonesGDL</a>
